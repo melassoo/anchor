@@ -20,3 +20,12 @@ data.json
 
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store
+
+# Logs and environment files
+*.log
+.env
+.env.*
+!.env.example
+
+# Local copy of the Blueprint documentation
+ai-blueprint-docs/
