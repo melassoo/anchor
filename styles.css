@@ -206,7 +206,7 @@
 	color: var(--anchor-text-quiet);
 }
 
-.anchor-done {
+.anchor-focus .anchor-done {
 	grid-area: done;
 	justify-self: start;
 	margin-top: 40px;
@@ -316,7 +316,7 @@
 		margin-top: 20px;
 	}
 
-	.anchor-done {
+	.anchor-focus .anchor-done {
 		justify-self: stretch;
 		margin-top: 20px;
 		height: 60px;
