@@ -268,9 +268,9 @@
 }
 
 .anchor-undo-button {
-	min-height: 36px;
+	min-height: 44px;
 	padding: 0 12px;
-	border-radius: 18px;
+	border-radius: 22px;
 	font-size: 15px;
 	color: var(--anchor-on-color);
 	background: transparent;

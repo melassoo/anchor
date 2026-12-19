@@ -265,8 +265,8 @@ export class FocusView extends ItemView {
 	}
 
 	private focusedKey(): string | null {
-		const active = document.activeElement;
-		if (!(active instanceof HTMLElement) || !this.contentEl.contains(active)) return null;
+		const active = this.contentEl.doc.activeElement;
+		if (!active?.instanceOf(HTMLElement) || !this.contentEl.contains(active)) return null;
 		return active.dataset.anchorKey ?? null;
 	}
 
