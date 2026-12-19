@@ -53,7 +53,7 @@
 .anchor-focus {
 	box-sizing: border-box;
 	min-height: 100%;
-	padding: 40px 56px 56px;
+	padding: 40px 56px calc(56px + var(--anchor-bottom-inset, 0px));
 	position: relative;
 	display: grid;
 	grid-template-columns: 1fr auto;
@@ -253,7 +253,7 @@
 .anchor-undo {
 	position: absolute;
 	left: 50%;
-	bottom: 20px;
+	bottom: calc(20px + var(--anchor-bottom-inset, 0px));
 	transform: translateX(-50%);
 	display: flex;
 	align-items: center;
@@ -284,7 +284,7 @@
 
 @container (max-width: 600px) {
 	.anchor-focus {
-		padding: 28px 24px 32px;
+		padding: 28px 24px calc(32px + var(--anchor-bottom-inset, 0px));
 		grid-template-columns: 1fr;
 		grid-template-rows: auto 1fr auto 1fr auto auto auto;
 		grid-template-areas:

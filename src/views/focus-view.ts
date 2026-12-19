@@ -56,7 +56,28 @@ export class FocusView extends ItemView {
 
 	async onOpen(): Promise<void> {
 		this.contentEl.addClass('anchor-content');
+		this.registerDomEvent(this.contentEl.win, 'resize', () => this.updateBottomInset());
 		await this.refresh();
+	}
+
+	onResize(): void {
+		this.updateBottomInset();
+	}
+
+	/**
+	 * On phones Obsidian's navigation bar floats over the bottom of the view, and its
+	 * height differs by version and setting, so measure how far it reaches in.
+	 */
+	private updateBottomInset(): void {
+		const bottom = this.contentEl.getBoundingClientRect().bottom;
+		let overlap = 0;
+		const bars = this.contentEl.doc.querySelectorAll<HTMLElement>('.mobile-navbar, .mobile-toolbar');
+		for (const bar of Array.from(bars)) {
+			const rect = bar.getBoundingClientRect();
+			if (rect.height === 0 || rect.top >= bottom) continue;
+			overlap = Math.max(overlap, bottom - rect.top);
+		}
+		this.contentEl.setCssProps({ '--anchor-bottom-inset': `${Math.ceil(overlap)}px` });
 	}
 
 	async onClose(): Promise<void> {
@@ -95,6 +116,7 @@ export class FocusView extends ItemView {
 		}
 		this.renderUndo(root);
 		this.restoreFocus(focusedKey);
+		this.updateBottomInset();
 	}
 
 	private renderNoGoals(root: HTMLElement): void {

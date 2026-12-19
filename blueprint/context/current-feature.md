@@ -122,3 +122,4 @@ too large to review.
 - Annahme ohne Vorgabe: "Worum geht's?" erscheint nur, wenn es einen offenen Schritt gibt; bei "ist erledigt" und "Noch keine Schritte" entfällt es (weniger zeigen).
 - Annahme ohne Vorgabe: der Link bei "Noch keine Schritte" öffnet die Notiz in einem neuen Tab, damit Anchor offen bleibt.
 - Annahme: Schalter PC/Handy über die Breite der Ansicht (Container-Query, Grenze 600 px), damit auch ein schmaler Tab am PC passt.
+- Nach dem Test am Handy: Obsidians schwebende Navigationsleiste verdeckte unten „Erledigt“. Die Ansicht misst jetzt, wie weit `.mobile-navbar` / `.mobile-toolbar` in sie hineinragt, und hält unten so viel Platz frei (`--anchor-bottom-inset`). Test-Version 0.2.1.
