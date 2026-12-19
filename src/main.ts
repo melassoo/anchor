@@ -1,134 +1,79 @@
-import {
-	Editor,
-	MarkdownView,
-	MarkdownFileInfo,
-	Modal,
-	Notice,
-	Plugin,
-} from 'obsidian';
-import {
-	DEFAULT_SETTINGS,
-	MyPluginSettings,
-	SampleSettingTab,
-} from './settings';
+import { Notice, Plugin, WorkspaceLeaf } from 'obsidian';
+import { createExampleGoals } from './example-goals';
+import { AnchorSettings, AnchorSettingTab, readSettings } from './settings';
+import { FocusView, VIEW_TYPE_FOCUS } from './views/focus-view';
 
-// Remember to rename these classes and interfaces!
+const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS];
 
-/**
- * The plugin's entry point. Obsidian creates one instance of this class
- * when the plugin is enabled and calls {@link MyPlugin.onload}.
- */
-export default class MyPlugin extends Plugin {
-	/** The current settings, loaded in {@link MyPlugin.onload}. */
-	settings!: MyPluginSettings;
+export default class AnchorPlugin extends Plugin {
+	settings!: AnchorSettings;
 
-	/**
-	 * Called when the plugin is enabled. Register commands, views and
-	 * event handlers here, so Obsidian can remove them when the plugin
-	 * is disabled.
-	 */
 	async onload() {
 		await this.loadSettings();
 
-		// This creates an icon in the left ribbon.
-		this.addRibbonIcon('dice', 'Sample', (_evt: MouseEvent) => {
-			// Called when the user clicks the icon.
-			new Notice('This is a notice!');
+		this.registerView(VIEW_TYPE_FOCUS, (leaf) => new FocusView(leaf));
+
+		this.addRibbonIcon('target', 'Anchor öffnen', () => {
+			void this.openView(VIEW_TYPE_FOCUS);
 		});
-
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		const statusBarItemEl = this.addStatusBarItem();
-		statusBarItemEl.setText('Status bar text');
-
-		// This adds a simple command that can be triggered anywhere
 		this.addCommand({
-			id: 'open-modal-simple',
-			name: 'Open modal (simple)',
-			callback: () => {
-				new SampleModal(this.app).open();
-			},
+			id: 'open',
+			name: 'Öffnen',
+			callback: () => void this.openView(VIEW_TYPE_FOCUS),
 		});
-		// This adds an editor command that can perform some operation on the current editor instance
+
 		this.addCommand({
-			id: 'replace-selected',
-			name: 'Replace selected content',
-			editorCallback: (
-				editor: Editor,
-				_ctx: MarkdownView | MarkdownFileInfo,
-			) => {
-				editor.replaceSelection('Sample editor command');
-			},
-		});
-		// This adds a complex command that can check whether the current state of the app allows execution of the command
-		this.addCommand({
-			id: 'open-modal-complex',
-			name: 'Open modal (complex)',
-			checkCallback: (checking: boolean) => {
-				// Conditions to check
-				const markdownView =
-					this.app.workspace.getActiveViewOfType(MarkdownView);
-				if (markdownView) {
-					// If checking is true, we're simply "checking" if the command can be run.
-					// If checking is false, then we want to actually perform the operation.
-					if (!checking) {
-						new SampleModal(this.app).open();
-					}
-
-					// This command will only show up in Command Palette when the check function returns true
-					return true;
-				}
-				return false;
-			},
+			id: 'create-example-goals',
+			name: 'Beispiel-Ziele anlegen',
+			callback: () => void this.addExampleGoals(),
 		});
 
-		// This adds a settings tab so the user can configure various aspects of the plugin
-		this.addSettingTab(new SampleSettingTab(this.app, this));
-
-		// If the plugin hooks up any global DOM events (on parts of the app that doesn't belong to this plugin)
-		// Using this function will automatically remove the event listener when this plugin is disabled.
-		this.registerDomEvent(activeDocument, 'click', (_evt: MouseEvent) => {
-			new Notice('Click');
-		});
-
-		// When registering intervals, this function will automatically clear the interval when the plugin is disabled.
-		this.registerInterval(
-			window.setInterval(() => console.log('setInterval'), 5 * 60 * 1000),
-		);
+		this.addSettingTab(new AnchorSettingTab(this.app, this));
 	}
 
-	/**
-	 * Called when the plugin is disabled. Anything registered with the
-	 * `register*` helpers is cleaned up automatically.
-	 */
-	onunload() {}
+	async addExampleGoals() {
+		const folder = this.settings.zieleOrdner;
+		try {
+			const { created, skipped } = await createExampleGoals(this.app, folder);
+			const parts: string[] = [];
+			if (created.length > 0) {
+				parts.push(`Angelegt in „${folder}“: ${created.join(', ')}.`);
+			}
+			if (skipped.length > 0) {
+				parts.push(`Schon vorhanden, nicht verändert: ${skipped.join(', ')}.`);
+			}
+			new Notice(parts.join(' '));
+		} catch (error) {
+			console.error('Anchor: Beispiel-Ziele konnten nicht angelegt werden', error);
+			const reason = error instanceof Error ? error.message : String(error);
+			new Notice(`Beispiel-Ziele konnten nicht angelegt werden. ${reason}`);
+		}
+	}
 
-	/**
-	 * Loads the saved settings, filling in a default for every value that
-	 * has not been saved yet.
-	 */
+	/** Shows a view in the existing Anchor tab, so the views replace each other instead of piling up tabs. */
+	async openView(viewType: string) {
+		const { workspace } = this.app;
+		const leaf: WorkspaceLeaf =
+			this.findAnchorLeaf() ?? workspace.getLeaf('tab');
+		if (leaf.view.getViewType() !== viewType) {
+			await leaf.setViewState({ type: viewType, active: true });
+		}
+		await workspace.revealLeaf(leaf);
+	}
+
+	private findAnchorLeaf(): WorkspaceLeaf | null {
+		for (const type of ANCHOR_VIEW_TYPES) {
+			const leaf = this.app.workspace.getLeavesOfType(type)[0];
+			if (leaf) return leaf;
+		}
+		return null;
+	}
+
 	async loadSettings() {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<MyPluginSettings>,
-		);
+		this.settings = readSettings(await this.loadData());
 	}
 
-	/** Saves the current settings to the plugin's `data.json`. */
 	async saveSettings() {
 		await this.saveData(this.settings);
-	}
-}
-
-/** A modal that shows a short message, opened by the sample commands. */
-class SampleModal extends Modal {
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.setText('Woah!');
-	}
-
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
 	}
 }

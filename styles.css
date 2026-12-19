@@ -1,8 +1,10 @@
-/*
+.anchor-view {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+}
 
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
-
-If your plugin does not need CSS, delete this file.
-
-*/
+.anchor-placeholder {
+	color: var(--text-muted);
+}
