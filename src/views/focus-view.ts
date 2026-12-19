@@ -15,6 +15,9 @@ export const VIEW_TYPE_FOCUS = 'anchor-fokus';
 
 const UNDO_MS = 5000;
 
+// Gives each open focus view its own element id for aria-controls.
+let infoBoxCount = 0;
+
 interface UndoInfo {
 	file: string;
 	line: number;
@@ -30,6 +33,7 @@ export class FocusView extends ItemView {
 	private undo: UndoInfo | null = null;
 	private undoTimer: number | null = null;
 	private loadCount = 0;
+	private readonly infoBoxId = `anchor-info-box-${++infoBoxCount}`;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -150,7 +154,7 @@ export class FocusView extends ItemView {
 			cls: 'anchor-info-button',
 			attr: {
 				'aria-expanded': String(this.infoOpen),
-				'aria-controls': 'anchor-info-box',
+				'aria-controls': this.infoBoxId,
 				'data-anchor-key': 'info',
 			},
 		});
@@ -163,7 +167,7 @@ export class FocusView extends ItemView {
 			this.render();
 		});
 		if (!this.infoOpen) return;
-		const box = wrap.createDiv({ cls: 'anchor-info-box', attr: { id: 'anchor-info-box' } });
+		const box = wrap.createDiv({ cls: 'anchor-info-box', attr: { id: this.infoBoxId } });
 		box.createDiv({ text: step.path.join(' › ') });
 		const after = nextStep(goal);
 		const lastPart = step.path[step.path.length - 1] ?? goal.kurzname;

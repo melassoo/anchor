@@ -101,7 +101,7 @@ too large to review.
 ## Data / contracts
 
 - `data.json`: `{ zieleOrdner, schonGeschafftOffen, letztesZiel: string | null }`. `letztesZiel` ist der Vault-Pfad der Ziel-Notiz. Fehlt er, ist er falsch typisiert oder ist das Ziel nicht mehr aktiv, gilt das erste aktive Ziel. Der Pfad folgt beim Umbenennen der Notiz nicht; dann gilt einfach das erste Ziel.
-- Schritt = Listeneintrag mit `task` im Cache, dessen Elterneintrag kein Task ist. Offen heißt `task === ' '`, jedes andere Zeichen gilt wie in Obsidian als erledigt.
+- Schritt = Listeneintrag mit `task` im Cache, von dem kein Vorfahr (Elterneintrag, dessen Elterneintrag usw.) ein Task ist. Offen heißt `task === ' '`, jedes andere Zeichen gilt wie in Obsidian als erledigt.
 - Pfad = Kurzname und die Überschriften über der Zeile (die zuletzt gesehene Überschrift je Ebene, tiefere Ebenen werden bei einer neuen höheren Überschrift verworfen); eine `#`-Überschrift zählt mit.
 - "Danach": nächster offener Schritt; gibt es keinen, steht dort "Danach ist „<letzte Pfadstufe>“ fertig." (wie im Design).
 - Erledigt ändert nur die Zeile `step.line`, und nur wenn sie noch exakt der beim Lesen gesehenen Zeile entspricht; sonst passiert nichts und eine Notice meldet es.

@@ -85,14 +85,21 @@ function headingPathAt(headings: HeadingInput[], line: number): string[] {
 function readSteps(note: NoteInput, kurzname: string): Step[] {
 	const lines = splitLines(note.content);
 	const headings = [...note.headings].sort((a, b) => a.line - b.line);
-	const taskLines = new Set(
-		note.listItems.filter((item) => item.task !== undefined).map((item) => item.line),
-	);
+	const byLine = new Map(note.listItems.map((item) => [item.line, item]));
+	// Anything indented under a checkbox, at any depth, belongs to that step.
+	const isUnderTask = (item: ListItemInput): boolean => {
+		const seen = new Set<number>();
+		let parent = byLine.get(item.parent);
+		while (parent && !seen.has(parent.line)) {
+			if (parent.task !== undefined) return true;
+			seen.add(parent.line);
+			parent = byLine.get(parent.parent);
+		}
+		return false;
+	};
 	const steps: Step[] = [];
 	for (const item of [...note.listItems].sort((a, b) => a.line - b.line)) {
-		if (item.task === undefined) continue;
-		// A checkbox indented under another checkbox belongs to that step.
-		if (item.parent >= 0 && taskLines.has(item.parent)) continue;
+		if (item.task === undefined || isUnderTask(item)) continue;
 		const lineText = lines[item.line];
 		if (lineText === undefined) continue;
 		const match = CHECKBOX_LINE.exec(lineText);

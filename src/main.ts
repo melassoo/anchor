@@ -43,8 +43,13 @@ export default class AnchorPlugin extends Plugin {
 				if (touchesGoals(file.path)) this.scheduleRefresh();
 			}),
 		);
-		// Startup indexing may finish after a restored view first drew.
-		this.registerEvent(this.app.metadataCache.on('resolved', () => this.scheduleRefresh()));
+		// Startup indexing may finish after a restored view first drew. Later `resolved`
+		// events follow every vault change, so listen only for the first one.
+		const onFirstResolved = this.app.metadataCache.on('resolved', () => {
+			this.app.metadataCache.offref(onFirstResolved);
+			this.scheduleRefresh();
+		});
+		this.registerEvent(onFirstResolved);
 		this.registerEvent(
 			this.app.vault.on('delete', (file: TAbstractFile) => {
 				if (touchesGoals(file.path)) this.scheduleRefresh();
