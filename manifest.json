@@ -1,8 +1,8 @@
 {
 	"id": "anchor",
 	"name": "Anchor",
-	"version": "1.0.0",
-	"minAppVersion": "1.0.0",
+	"version": "0.1.0",
+	"minAppVersion": "1.7.2",
 	"description": "Zeigt Ziele aus Notizen in drei ruhigen Ansichten.",
 	"author": "Anchor",
 	"isDesktopOnly": false

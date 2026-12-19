@@ -1,41 +1,75 @@
-import { App, PluginSettingTab, Setting } from 'obsidian';
-import MyPlugin from './main';
+import { App, normalizePath, PluginSettingTab, Setting } from 'obsidian';
+import type AnchorPlugin from './main';
 
-/** The settings this plugin saves. */
-export interface MyPluginSettings {
-	/** An example text setting. */
-	mySetting: string;
+export interface AnchorSettings {
+	zieleOrdner: string;
+	schonGeschafftOffen: boolean;
 }
 
-/** The value of each setting until the user changes it. */
-export const DEFAULT_SETTINGS: MyPluginSettings = {
-	mySetting: 'default',
+export const DEFAULT_SETTINGS: AnchorSettings = {
+	zieleOrdner: 'Ziele',
+	schonGeschafftOffen: true,
 };
 
-/** The plugin's tab in the Obsidian settings window. */
-export class SampleSettingTab extends PluginSettingTab {
-	plugin: MyPlugin;
+/** Turns user input into a clean vault folder path; empty input means the default. */
+export function cleanFolder(value: string): string {
+	const trimmed = value.trim();
+	if (trimmed === '') return DEFAULT_SETTINGS.zieleOrdner;
+	const normalized = normalizePath(trimmed);
+	return normalized === '/' ? DEFAULT_SETTINGS.zieleOrdner : normalized;
+}
 
-	constructor(app: App, plugin: MyPlugin) {
+/** Builds settings from stored data, which may be missing or hand-edited. */
+export function readSettings(stored: unknown): AnchorSettings {
+	const data =
+		typeof stored === 'object' && stored !== null
+			? (stored as Record<string, unknown>)
+			: {};
+	return {
+		zieleOrdner:
+			typeof data.zieleOrdner === 'string'
+				? cleanFolder(data.zieleOrdner)
+				: DEFAULT_SETTINGS.zieleOrdner,
+		schonGeschafftOffen:
+			typeof data.schonGeschafftOffen === 'boolean'
+				? data.schonGeschafftOffen
+				: DEFAULT_SETTINGS.schonGeschafftOffen,
+	};
+}
+
+export class AnchorSettingTab extends PluginSettingTab {
+	plugin: AnchorPlugin;
+
+	constructor(app: App, plugin: AnchorPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
 
-	/** Builds the tab's content each time the user opens it. */
 	display(): void {
 		const { containerEl } = this;
-
 		containerEl.empty();
 
 		new Setting(containerEl)
-			.setName('Settings #1')
-			.setDesc("It's a secret")
+			.setName('Ziele-Ordner')
+			.setDesc('Jede Notiz in diesem Ordner ist ein Ziel.')
 			.addText((text) =>
 				text
-					.setPlaceholder('Enter your secret')
-					.setValue(this.plugin.settings.mySetting)
+					.setPlaceholder(DEFAULT_SETTINGS.zieleOrdner)
+					.setValue(this.plugin.settings.zieleOrdner)
 					.onChange(async (value) => {
-						this.plugin.settings.mySetting = value;
+						this.plugin.settings.zieleOrdner = cleanFolder(value);
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName('„Schon geschafft“ am PC offen')
+			.setDesc('Auf der Ziel-Seite am PC ist dieser Bereich beim Öffnen aufgeklappt.')
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.schonGeschafftOffen)
+					.onChange(async (value) => {
+						this.plugin.settings.schonGeschafftOffen = value;
 						await this.plugin.saveSettings();
 					}),
 			);
