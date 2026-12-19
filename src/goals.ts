@@ -53,7 +53,10 @@ export interface NoteInput {
 	listItems: ListItemInput[];
 }
 
-const CHECKBOX_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[(.)\](?:\s+(.*))?$/;
+/** Indentation, any quote or callout markers (`> `), then the list marker. */
+const LINE_START = String.raw`\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+`;
+const CHECKBOX_LINE = new RegExp(String.raw`^${LINE_START}\[(.)\](?:\s+(.*))?$`);
+const CHECKBOX_MARK = new RegExp(String.raw`^(${LINE_START})\[.\]`);
 
 function asRecord(value: unknown): Record<string, unknown> {
 	return typeof value === 'object' && value !== null
@@ -171,7 +174,7 @@ export function nextStep(goal: Goal): Step | null {
 
 /** The line with its checkbox set to done (`[x]`) or open (`[ ]`). */
 export function withCheckbox(lineText: string, done: boolean): string {
-	return lineText.replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[.\]/, `$1[${done ? 'x' : ' '}]`);
+	return lineText.replace(CHECKBOX_MARK, `$1[${done ? 'x' : ' '}]`);
 }
 
 /**
