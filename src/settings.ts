@@ -4,11 +4,14 @@ import type AnchorPlugin from './main';
 export interface AnchorSettings {
 	zieleOrdner: string;
 	schonGeschafftOffen: boolean;
+	/** Vault path of the goal last chosen in the focus view. */
+	letztesZiel: string | null;
 }
 
 export const DEFAULT_SETTINGS: AnchorSettings = {
 	zieleOrdner: 'Ziele',
 	schonGeschafftOffen: true,
+	letztesZiel: null,
 };
 
 /** Turns user input into a clean vault folder path; empty input means the default. */
@@ -34,6 +37,7 @@ export function readSettings(stored: unknown): AnchorSettings {
 			typeof data.schonGeschafftOffen === 'boolean'
 				? data.schonGeschafftOffen
 				: DEFAULT_SETTINGS.schonGeschafftOffen,
+		letztesZiel: typeof data.letztesZiel === 'string' ? data.letztesZiel : null,
 	};
 }
 
@@ -59,6 +63,7 @@ export class AnchorSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.zieleOrdner = cleanFolder(value);
 						await this.plugin.saveSettings();
+						this.plugin.refreshViews();
 					}),
 			);
 

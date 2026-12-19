@@ -1,0 +1,187 @@
+export type GoalColor = 'teal' | 'braun' | 'blau';
+
+export const GOAL_COLORS: GoalColor[] = ['teal', 'braun', 'blau'];
+
+export const MAX_ACTIVE_GOALS = 3;
+
+export interface Step {
+	text: string;
+	done: boolean;
+	/** Kurzname, then the headings above the step. */
+	path: string[];
+	/** Zero-based line in the note. */
+	line: number;
+	/** The full line as read, used to check it is unchanged before writing. */
+	lineText: string;
+}
+
+export interface Goal {
+	/** Vault path of the note; identifies the goal. */
+	file: string;
+	kurzname: string;
+	/** The colour from frontmatter, or null when missing or unknown. */
+	farbe: GoalColor | null;
+	aktiv: boolean;
+	reihenfolge: number | null;
+	steps: Step[];
+}
+
+/** A goal as shown, with its colour settled. */
+export interface ShownGoal extends Goal {
+	color: GoalColor;
+}
+
+export interface HeadingInput {
+	heading: string;
+	level: number;
+	line: number;
+}
+
+export interface ListItemInput {
+	line: number;
+	/** Line of the parent list item, or negative for a top-level item. */
+	parent: number;
+	task?: string;
+}
+
+export interface NoteInput {
+	file: string;
+	basename: string;
+	frontmatter: unknown;
+	content: string;
+	headings: HeadingInput[];
+	listItems: ListItemInput[];
+}
+
+const CHECKBOX_LINE = /^\s*(?:[-*+]|\d+[.)])\s+\[(.)\](?:\s+(.*))?$/;
+
+function asRecord(value: unknown): Record<string, unknown> {
+	return typeof value === 'object' && value !== null
+		? (value as Record<string, unknown>)
+		: {};
+}
+
+function readColor(value: unknown): GoalColor | null {
+	return GOAL_COLORS.find((color) => color === value) ?? null;
+}
+
+function splitLines(content: string): string[] {
+	return content.split('\n').map((line) => line.replace(/\r$/, ''));
+}
+
+/** Path of headings in force at a line: the last heading per level, deeper ones reset by a higher one. */
+function headingPathAt(headings: HeadingInput[], line: number): string[] {
+	const stack: HeadingInput[] = [];
+	for (const heading of headings) {
+		if (heading.line >= line) break;
+		while (stack.length > 0 && stack[stack.length - 1]!.level >= heading.level) {
+			stack.pop();
+		}
+		stack.push(heading);
+	}
+	return stack.map((heading) => heading.heading);
+}
+
+function readSteps(note: NoteInput, kurzname: string): Step[] {
+	const lines = splitLines(note.content);
+	const headings = [...note.headings].sort((a, b) => a.line - b.line);
+	const taskLines = new Set(
+		note.listItems.filter((item) => item.task !== undefined).map((item) => item.line),
+	);
+	const steps: Step[] = [];
+	for (const item of [...note.listItems].sort((a, b) => a.line - b.line)) {
+		if (item.task === undefined) continue;
+		// A checkbox indented under another checkbox belongs to that step.
+		if (item.parent >= 0 && taskLines.has(item.parent)) continue;
+		const lineText = lines[item.line];
+		if (lineText === undefined) continue;
+		const match = CHECKBOX_LINE.exec(lineText);
+		if (!match) continue;
+		steps.push({
+			text: (match[2] ?? '').trim(),
+			done: match[1] !== ' ',
+			path: [kurzname, ...headingPathAt(headings, item.line)],
+			line: item.line,
+			lineText,
+		});
+	}
+	return steps;
+}
+
+/** Builds a goal from a note; frontmatter is untrusted and may be missing or mistyped. */
+export function parseGoal(note: NoteInput): Goal {
+	const fm = asRecord(note.frontmatter);
+	const kurzname =
+		typeof fm.kurzname === 'string' && fm.kurzname.trim() !== ''
+			? fm.kurzname.trim()
+			: note.basename;
+	return {
+		file: note.file,
+		kurzname,
+		farbe: readColor(fm.farbe),
+		aktiv: fm.aktiv === true,
+		reihenfolge:
+			typeof fm.reihenfolge === 'number' && Number.isFinite(fm.reihenfolge)
+				? fm.reihenfolge
+				: null,
+		steps: readSteps(note, kurzname),
+	};
+}
+
+function compareGoals(a: Goal, b: Goal): number {
+	if (a.reihenfolge !== b.reihenfolge) {
+		if (a.reihenfolge === null) return 1;
+		if (b.reihenfolge === null) return -1;
+		return a.reihenfolge - b.reihenfolge;
+	}
+	return a.kurzname.localeCompare(b.kurzname, 'de');
+}
+
+/** The active goals to show, in order, at most three, each with a colour. */
+export function selectActiveGoals(goals: Goal[]): ShownGoal[] {
+	const shown = goals.filter((goal) => goal.aktiv).sort(compareGoals).slice(0, MAX_ACTIVE_GOALS);
+	const used = new Set(shown.map((goal) => goal.farbe).filter((c) => c !== null));
+	const free = GOAL_COLORS.filter((color) => !used.has(color));
+	let next = 0;
+	return shown.map((goal) => {
+		if (goal.farbe !== null) return { ...goal, color: goal.farbe };
+		const color = free.length > 0 ? free[next % free.length]! : GOAL_COLORS[next % GOAL_COLORS.length]!;
+		next++;
+		return { ...goal, color };
+	});
+}
+
+export function currentStep(goal: Goal): Step | null {
+	return goal.steps.find((step) => !step.done) ?? null;
+}
+
+/** The open step after the current one, or null when the current one is the last open step. */
+export function nextStep(goal: Goal): Step | null {
+	const current = currentStep(goal);
+	if (!current) return null;
+	return goal.steps.find((step) => !step.done && step.line > current.line) ?? null;
+}
+
+/** The line with its checkbox set to done (`[x]`) or open (`[ ]`). */
+export function withCheckbox(lineText: string, done: boolean): string {
+	return lineText.replace(/^(\s*(?:[-*+]|\d+[.)])\s+)\[.\]/, `$1[${done ? 'x' : ' '}]`);
+}
+
+/**
+ * Replaces exactly one line, but only if it still reads `expected`.
+ * Returns null when the note changed, so nothing is written over someone else's edit.
+ */
+export function replaceLine(
+	content: string,
+	line: number,
+	expected: string,
+	replacement: string,
+): string | null {
+	const lines = content.split('\n');
+	const raw = lines[line];
+	if (raw === undefined) return null;
+	const ending = raw.endsWith('\r') ? '\r' : '';
+	if (raw.slice(0, raw.length - ending.length) !== expected) return null;
+	lines[line] = replacement + ending;
+	return lines.join('\n');
+}
