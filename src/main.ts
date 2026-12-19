@@ -1,5 +1,6 @@
-import { Notice, Plugin, WorkspaceLeaf } from 'obsidian';
+import { debounce, Notice, Plugin, TAbstractFile, WorkspaceLeaf } from 'obsidian';
 import { createExampleGoals } from './example-goals';
+import { isInFolder } from './goal-source';
 import { AnchorSettings, AnchorSettingTab, readSettings } from './settings';
 import { FocusView, VIEW_TYPE_FOCUS } from './views/focus-view';
 
@@ -8,10 +9,13 @@ const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS];
 export default class AnchorPlugin extends Plugin {
 	settings!: AnchorSettings;
 
+	/** Coalesces bursts of vault events, e.g. a sync touching several notes. */
+	private readonly scheduleRefresh = debounce(() => this.refreshViews(), 150, true);
+
 	async onload() {
 		await this.loadSettings();
 
-		this.registerView(VIEW_TYPE_FOCUS, (leaf) => new FocusView(leaf));
+		this.registerView(VIEW_TYPE_FOCUS, (leaf) => new FocusView(leaf, this));
 
 		this.addRibbonIcon('target', 'Anchor öffnen', () => {
 			void this.openView(VIEW_TYPE_FOCUS);
@@ -29,6 +33,40 @@ export default class AnchorPlugin extends Plugin {
 		});
 
 		this.addSettingTab(new AnchorSettingTab(this.app, this));
+		this.watchGoalNotes();
+	}
+
+	private watchGoalNotes() {
+		const touchesGoals = (path: string) => isInFolder(path, this.settings.zieleOrdner);
+		this.registerEvent(
+			this.app.metadataCache.on('changed', (file) => {
+				if (touchesGoals(file.path)) this.scheduleRefresh();
+			}),
+		);
+		// Startup indexing may finish after a restored view first drew. Later `resolved`
+		// events follow every vault change, so listen only for the first one.
+		const onFirstResolved = this.app.metadataCache.on('resolved', () => {
+			this.app.metadataCache.offref(onFirstResolved);
+			this.scheduleRefresh();
+		});
+		this.registerEvent(onFirstResolved);
+		this.registerEvent(
+			this.app.vault.on('delete', (file: TAbstractFile) => {
+				if (touchesGoals(file.path)) this.scheduleRefresh();
+			}),
+		);
+		this.registerEvent(
+			this.app.vault.on('rename', (file: TAbstractFile, oldPath: string) => {
+				if (touchesGoals(file.path) || touchesGoals(oldPath)) this.scheduleRefresh();
+			}),
+		);
+	}
+
+	/** Redraws every open Anchor view from the notes. */
+	refreshViews() {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOCUS)) {
+			if (leaf.view instanceof FocusView) void leaf.view.refresh();
+		}
 	}
 
 	async addExampleGoals() {
