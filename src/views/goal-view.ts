@@ -13,10 +13,8 @@ import {
 	ShownGoal,
 	upcomingSteps,
 } from '../goals';
-import { VIEW_TYPE_FOCUS } from './focus-view';
-import { findByKey, focusedKey, updateBottomInset } from './view-dom';
-
-export const VIEW_TYPE_GOAL = 'anchor-ziel';
+import { findByKey, focusedKey, renderOverviewLink, updateBottomInset } from './view-dom';
+import { VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL, VIEW_TYPE_OVERVIEW } from './view-types';
 
 /** Below this width the page uses the phone layout, also in a narrow desktop tab. */
 const NARROW_MAX_WIDTH = 600;
@@ -131,6 +129,7 @@ export class GoalView extends ItemView {
 		this.contentEl.empty();
 		const root = this.contentEl.createDiv({ cls: `anchor-goal-page anchor-color-${this.color}` });
 		if (this.narrow) root.addClass('is-narrow');
+		renderOverviewLink(root, () => void this.leaf.setViewState({ type: VIEW_TYPE_OVERVIEW, active: true }));
 		const goal = this.goal;
 		if (!goal) {
 			this.renderMissing(root);

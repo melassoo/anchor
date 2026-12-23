@@ -213,6 +213,12 @@ export function nextStep(goal: Goal): Step | null {
 	return goal.steps.find((step) => !step.done && step.line > current.line) ?? null;
 }
 
+/** Share of steps done, 0 to 1; 0 without steps. Drawn as a bar only, never shown as a number. */
+export function progress(goal: Goal): number {
+	if (goal.steps.length === 0) return 0;
+	return doneSteps(goal).length / goal.steps.length;
+}
+
 export function doneSteps(goal: Goal): Step[] {
 	return goal.steps.filter((step) => step.done);
 }

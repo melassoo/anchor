@@ -27,3 +27,14 @@ export function findByKey(contentEl: HTMLElement, key: string): HTMLElement | nu
 	}
 	return null;
 }
+
+/** The small "‹ Übersicht" link back to the overview, in the same tab. */
+export function renderOverviewLink(parent: HTMLElement, onClick: () => void): HTMLElement {
+	const button = parent.createEl('button', {
+		cls: 'anchor-back',
+		text: '‹ Übersicht',
+		attr: { 'data-anchor-key': 'overview' },
+	});
+	button.addEventListener('click', onClick);
+	return button;
+}

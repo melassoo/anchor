@@ -10,9 +10,8 @@ import {
 	Step,
 	withCheckbox,
 } from '../goals';
-import { findByKey, focusedKey, updateBottomInset } from './view-dom';
-
-export const VIEW_TYPE_FOCUS = 'anchor-fokus';
+import { findByKey, focusedKey, renderOverviewLink, updateBottomInset } from './view-dom';
+import { VIEW_TYPE_FOCUS, VIEW_TYPE_OVERVIEW } from './view-types';
 
 const UNDO_MS = 5000;
 
@@ -96,6 +95,7 @@ export class FocusView extends ItemView {
 		const goal = this.selectedGoal();
 		const root = contentEl.createDiv({ cls: 'anchor-focus' });
 		root.addClass(goal ? `anchor-color-${goal.color}` : 'anchor-color-none');
+		renderOverviewLink(root, () => void this.leaf.setViewState({ type: VIEW_TYPE_OVERVIEW, active: true }));
 
 		if (!goal) {
 			this.renderNoGoals(root);
