@@ -2,7 +2,7 @@
 
 **From build-plan:** feature 4
 **Build attempt:** 1
-**Status:** verified
+**Status:** verification incomplete
 **Branch:** `feature/uebersicht`
 
 ## Goal
@@ -57,6 +57,7 @@ Aus `docs/bauanleitung.md`, wörtlich:
 - "Bedienbar mit Tastatur: echte `<button>`-Elemente, sichtbarer Fokusrahmen, `aria-label` an Knöpfen ohne Text."
 - "Auf dem Handy passt alles ohne Scrollen auf einen Bildschirm."
 - Entscheidung [4] in `decisions.md`: kleiner, leiser Link „‹ Übersicht“ oben links in der Fokusansicht, dazu der Befehl „Übersicht öffnen“.
+- Entscheidung [4] in `decisions.md`: zugeklappter Bereich „Weitere Ziele“ mit den übrigen Zielen und dem Hinweis „Oben stehen deine Ziele mit status: aktiv, höchstens drei.“; kein Aktiv-Schalter.
 
 ## Out of scope
 
@@ -70,6 +71,7 @@ Aus `docs/bauanleitung.md`, wörtlich:
 - [x] 1. Gemeinsame View-Typen in `src/views/view-types.ts`; Übersicht als `ItemView` `anchor-uebersicht` mit Label, Kacheln (Farbpunkt, Kurzname, Fortschrittsbalken), großer Fläche am PC, Handy-Anordnung, Sonderfällen; registrieren, Befehl „Übersicht öffnen“, Neuzeichnen bei Änderungen; Look in `styles.css`. Fortschrittsanteil als reine Funktion in `goals.ts`.
 - [x] 2. Wege zurück: Link „‹ Übersicht“ auf der Ziel-Seite (auch bei „nicht gefunden“) und in der Fokusansicht oben links, beide im selben Tab.
 - [x] 3. Prüfung mit Obsidian-Attrappe und Schein-DOM, Build, Lint, Test-Version vorbereiten (Versionsnummer 0.4.0, ohne Push).
+- [x] 4. Zugeklappter Bereich „Weitere Ziele“ unter den Kacheln (Entscheidung [4] vom 2026-12-23): alle übrigen Ziele, Tipp öffnet die Ziel-Seite, leiser Hinweis, wer oben steht. Test-Version 0.4.1.
 
 ## Files
 
@@ -80,7 +82,7 @@ Aus `docs/bauanleitung.md`, wörtlich:
 - `src/views/goal-view.ts` - Link „‹ Übersicht“
 - `src/views/focus-view.ts` - Link „‹ Übersicht“
 - `styles.css` - Look der Übersicht und der Links
-- `manifest.json`, `package.json`, `package-lock.json`, `versions.json` - 0.4.0
+- `manifest.json`, `package.json`, `package-lock.json`, `versions.json` - 0.4.0, dann 0.4.1
 
 ## Data / contracts
 
@@ -88,6 +90,7 @@ Aus `docs/bauanleitung.md`, wörtlich:
 - Gezeigte Ziele und Farben aus `selectActiveGoals` (gleich wie in der Fokusansicht).
 - Zuletzt gewähltes Ziel: `settings.letztesZiel`, falls unter den gezeigten, sonst das erste. Die Übersicht ändert es nicht; Klick auf die Fläche öffnet die Fokusansicht, die dasselbe Ziel zeigt.
 - Kachel-Klick: `leaf.setViewState({ type: 'anchor-ziel', state: { file }, active: true })` im selben Blatt. Fläche: `{ type: 'anchor-fokus' }`. „‹ Übersicht“: `{ type: 'anchor-uebersicht' }`.
+- `otherGoals(goals, shown)` -> alle Ziele, die nicht gezeigt sind, sortiert wie die aktiven (reihenfolge, dann Name).
 - Keine Schreibzugriffe auf Notizen und keine neuen Plugin-Daten.
 
 ## Done when
@@ -100,6 +103,7 @@ Aus `docs/bauanleitung.md`, wörtlich:
 - Ziel-Seite: oben Link „‹ Übersicht“ in Zielfarbe; Fokusansicht: oben links kleiner, leiser Link „‹ Übersicht“; beide öffnen die Übersicht im selben Tab.
 - Änderung einer Ziel-Notiz im Editor zeichnet eine offene Übersicht neu.
 - Alles mit Tastatur erreichbar, sichtbarer Fokusrahmen, alle Knöpfe mindestens 44 px hoch.
+- Gibt es weitere Ziele, steht unten ein zugeklappter Knopf „Weitere Ziele“. Aufgeklappt zeigt er den Hinweis und alle Ziele, die oben fehlen (nicht aktiv oder über drei), in derselben Reihenfolge; ein Tipp öffnet die Ziel-Seite im selben Tab. Der Zustand bleibt beim Neuzeichnen.
 - `npm run build` und `npm run lint` laufen ohne Fehler.
 
 ## Testing
@@ -120,3 +124,4 @@ Aus `docs/bauanleitung.md`, wörtlich:
 - Beim Bauen geprüft (Schein-DOM, 46 Prüfungen grün): Label, höchstens 3 Kacheln in Reihenfolge, nicht aktive weg, Farben, Balkenbreiten (25 %, 100 %, 0 %), keine Ziffern im Text, kein "Jetzt dran", Rand am zuletzt gewählten Ziel, große Fläche mit Schritt, "ist erledigt." und "Noch keine Schritte", Rückfall aufs erste Ziel, Kachel öffnet Ziel-Seite und Fläche Fokusansicht im selben Blatt, `letztesZiel` bleibt unverändert, Fokus bleibt nach Neuzeichnen, Neuzeichnen nach Änderung der Notiz, Handy ohne Fläche und Rand, zurück zur breiten Anordnung, keine aktiven Ziele, "‹ Übersicht" auf Ziel-Seite (PC, Handy, nicht gefunden) und Fokusansicht (mit und ohne Ziele). Nicht gesehen: echtes Layout, Schriften und Abstände (kein Browser).
 - `npm run build` grün, `npm run lint` 0 Fehler, 14 Warnungen (deutsche Großschreibung und Einstellungssuche, wie vorher; keine neue Art).
 - Versionsnummer 0.4.0 in `manifest.json`, `package.json`, `package-lock.json`, `versions.json`; noch kein Commit, Push oder Tag.
+- Nachtrag "Weitere Ziele" (0.4.1): Schein-DOM jetzt 59 Prüfungen grün (zu, auf, aria-expanded/-controls, Liste Viertes und Ruht in Reihenfolge, Hinweis, keine Ziffern, Zustand bleibt beim Neuzeichnen, Tipp öffnet Ziel-Seite, Handy, ohne weitere Ziele kein Bereich). Build grün, Lint 0 Fehler. Aussehen nicht gesehen (kein Browser).

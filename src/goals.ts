@@ -202,6 +202,12 @@ export function selectActiveGoals(goals: Goal[]): ShownGoal[] {
 	});
 }
 
+/** Every goal not among the shown ones (not active, or active beyond three), in the same order. */
+export function otherGoals(goals: Goal[], shown: ShownGoal[]): Goal[] {
+	const shownFiles = new Set(shown.map((goal) => goal.file));
+	return goals.filter((goal) => !shownFiles.has(goal.file)).sort(compareGoals);
+}
+
 export function currentStep(goal: Goal): Step | null {
 	return goal.steps.find((step) => !step.done) ?? null;
 }

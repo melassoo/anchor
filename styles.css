@@ -881,3 +881,73 @@
 .anchor-goal-page.is-narrow .anchor-back {
 	margin-bottom: -8px;
 }
+
+.anchor-others {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.anchor-overview .anchor-others-button {
+	align-self: flex-start;
+	height: auto;
+	min-height: 44px;
+	padding: 0 16px;
+	border-radius: 22px;
+	border: 1px solid var(--anchor-card-border, #e6e2da);
+	background: #ffffff;
+	color: var(--anchor-text-dark);
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.anchor-overview .anchor-others-button:hover {
+	background: #ffffff;
+}
+
+.anchor-others-chevron {
+	display: inline-flex;
+}
+
+.anchor-others-chevron svg {
+	width: 16px;
+	height: 16px;
+	color: var(--anchor-text-quiet);
+}
+
+.anchor-others-list {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+}
+
+.anchor-others-hint {
+	padding: 0 4px 6px;
+	font-size: 14px;
+	color: var(--anchor-text-quiet);
+}
+
+.anchor-overview .anchor-others-item {
+	height: auto;
+	min-height: 44px;
+	padding: 0 12px 0 4px;
+	border-radius: 12px;
+	background: transparent;
+	color: var(--anchor-text-dark);
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 16px;
+	font-weight: 600;
+	text-align: left;
+}
+
+.anchor-overview .anchor-others-item:hover {
+	background: transparent;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
