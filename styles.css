@@ -759,10 +759,10 @@
 	background: var(--anchor-goal);
 }
 
+/* The stage keeps one calm size and does not stretch to the bottom of the view. */
 .anchor-overview .anchor-stage {
-	flex: 1;
 	height: auto;
-	min-height: 240px;
+	min-height: 300px;
 	padding: 48px 56px;
 	border-radius: 32px;
 	background: var(--anchor-goal);
@@ -882,72 +882,208 @@
 	margin-bottom: -8px;
 }
 
-.anchor-others {
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-
-.anchor-overview .anchor-others-button {
+.anchor-overview .anchor-all-link {
 	align-self: flex-start;
 	height: auto;
 	min-height: 44px;
-	padding: 0 16px;
-	border-radius: 22px;
-	border: 1px solid var(--anchor-card-border, #e6e2da);
-	background: #ffffff;
-	color: var(--anchor-text-dark);
-	display: inline-flex;
-	align-items: center;
-	gap: 10px;
+	margin-left: -8px;
+	padding: 0 8px;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--anchor-text-quiet);
 	font-size: 15px;
 	font-weight: 600;
 }
 
-.anchor-overview .anchor-others-button:hover {
-	background: #ffffff;
+.anchor-overview .anchor-all-link:hover {
+	background: transparent;
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
-.anchor-others-chevron {
-	display: inline-flex;
+/* Alle Ziele: one calm list, a switch per goal. */
+.anchor-all-goals {
+	box-sizing: border-box;
+	min-height: 100%;
+	padding: 40px 56px calc(40px + var(--anchor-bottom-inset, 0px));
+	background: var(--anchor-ground);
+	color: var(--anchor-text-dark);
+	font-family: var(--anchor-font-text);
+	font-size: 16px;
+	line-height: 1.45;
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
 }
 
-.anchor-others-chevron svg {
-	width: 16px;
-	height: 16px;
+.anchor-all-goals button {
+	appearance: none;
+	box-sizing: border-box;
+	margin: 0;
+	border: none;
+	box-shadow: none;
+	cursor: pointer;
+	font-family: var(--anchor-font-text);
+	transition: none;
+}
+
+.anchor-all-goals button:focus-visible {
+	outline: 2px solid var(--anchor-text-dark);
+	outline-offset: 3px;
+	box-shadow: none;
+}
+
+.anchor-all-goals .anchor-back {
+	margin-bottom: -12px;
+}
+
+.anchor-all-head {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.anchor-all-title {
+	margin: 0;
+	font-family: var(--anchor-font-display);
+	font-size: 44px;
+	font-weight: 600;
+	line-height: 1.1;
+	letter-spacing: -0.5px;
+}
+
+.anchor-all-hint {
+	font-size: 15px;
 	color: var(--anchor-text-quiet);
 }
 
-.anchor-others-list {
+.anchor-all-list {
+	max-width: 720px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	gap: 2px;
+	gap: 10px;
 }
 
-.anchor-others-hint {
-	padding: 0 4px 6px;
+.anchor-all-row {
+	margin: 0;
+	padding: 6px 12px 6px 16px;
+	border-radius: 18px;
+	background: #ffffff;
+}
+
+.anchor-all-line {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.anchor-all-goals .anchor-all-name {
+	flex: 1;
+	min-width: 0;
+	height: auto;
+	min-height: 48px;
+	padding: 0;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--anchor-text-dark);
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-family: var(--anchor-font-display);
+	font-size: 19px;
+	font-weight: 600;
+	line-height: 1.2;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+
+.anchor-all-goals .anchor-all-name:hover {
+	background: transparent;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.anchor-all-row.is-paused .anchor-all-name {
+	color: var(--anchor-text-quiet);
+}
+
+.anchor-all-row.is-paused .anchor-tile-dot {
+	background: transparent;
+	box-shadow: inset 0 0 0 2px var(--anchor-goal);
+}
+
+.anchor-all-goals .anchor-switch {
+	flex-shrink: 0;
+	height: auto;
+	min-height: 44px;
+	padding: 0 4px;
+	border-radius: 22px;
+	background: transparent;
+	color: var(--anchor-text-quiet);
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.anchor-all-goals .anchor-switch:hover {
+	background: transparent;
+}
+
+.anchor-all-goals .anchor-switch:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+
+.anchor-switch-track {
+	position: relative;
+	width: 44px;
+	height: 26px;
+	border-radius: 13px;
+	background: #d9d5cc;
+}
+
+.anchor-switch-thumb {
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 20px;
+	height: 20px;
+	border-radius: 10px;
+	background: #ffffff;
+}
+
+.anchor-switch[aria-checked='true'] .anchor-switch-text {
+	color: var(--anchor-goal);
+}
+
+.anchor-switch[aria-checked='true'] .anchor-switch-track {
+	background: var(--anchor-goal);
+}
+
+.anchor-switch[aria-checked='true'] .anchor-switch-thumb {
+	left: 21px;
+}
+
+.anchor-all-limit {
+	padding: 0 0 8px 24px;
 	font-size: 14px;
 	color: var(--anchor-text-quiet);
 }
 
-.anchor-overview .anchor-others-item {
-	height: auto;
-	min-height: 44px;
-	padding: 0 12px 0 4px;
-	border-radius: 12px;
-	background: transparent;
-	color: var(--anchor-text-dark);
-	display: inline-flex;
-	align-items: center;
-	gap: 10px;
-	font-size: 16px;
-	font-weight: 600;
-	text-align: left;
+.anchor-all-goals.is-narrow {
+	padding: 24px 24px calc(28px + var(--anchor-bottom-inset, 0px));
+	gap: 18px;
 }
 
-.anchor-overview .anchor-others-item:hover {
-	background: transparent;
-	text-decoration: underline;
-	text-underline-offset: 3px;
+.anchor-all-goals.is-narrow .anchor-all-title {
+	font-size: 32px;
+}
+
+.anchor-all-goals.is-narrow .anchor-all-name {
+	font-size: 17px;
 }

@@ -33,6 +33,8 @@ auf Tipp.
    zwischen Zielen um, erklärt auf Tipp den Zusammenhang und hakt mit Rückgängig ab.
 3. **Ziel-Seite** - zeigt Sinn und Weg eines Ziels und führt zur Fokusansicht.
 4. **Übersicht** - zeigt die aktiven Ziele als Kacheln und führt zur Ziel-Seite.
+5. **Alle Ziele** - ruhige Liste aller Ziele; ein Schalter je Ziel bestimmt, welche
+   aktiv sind (höchstens 3).
 
 ### Nicht in den Ansichten
 
@@ -61,7 +63,8 @@ Arbeitsnamen für den Code.
 - `ziel`, `warum`, `geschafft_wenn` (Text, optional)
 - `gehoert_zu` (Link auf eine Notiz, optional) - übergeordnetes Ziel
 - `farbe` (`teal` | `braun` | `blau`, optional) - fehlt sie, vergibt das Plugin eine
-- `aktiv` (Boolean, optional) - `true` zeigt das Ziel in Übersicht und Fokusansicht
+- `status` (Text, optional) - `aktiv` zeigt das Ziel in Übersicht und Fokusansicht;
+  „Alle Ziele“ schreibt `aktiv` oder `pausiert`. Das ältere `aktiv: true` zählt weiter
 - `reihenfolge` (Zahl, optional) - kleine Werte zuerst
 - hat viele `Step`, in Textreihenfolge
 
@@ -87,13 +90,15 @@ Abgeleitet: Der aktuelle Schritt ist der erste mit `done = false`.
 ### Regeln beim Schreiben
 
 - Abhaken und Rückgängig ändern nur die eine Zeile, nachdem ihr Inhalt geprüft ist
+- Der Schalter in „Alle Ziele“ ändert nur die Property `status` (und ein altes
+  `aktiv: true` auf `false`), über `app.fileManager.processFrontMatter`
 - Offene Ansichten aktualisieren sich bei Änderungen von außen selbst
 
 ## Tech stack
 
 - **TypeScript** - Sprache, strict
 - **Obsidian API** - je Ansicht eine `ItemView`, Lesen über `metadataCache`,
-  Schreiben über `app.vault.process`
+  Schreiben über `app.vault.process`, Frontmatter über `app.fileManager.processFrontMatter`
 - **esbuild** - bündelt nach `main.js`
 - **npm** - Paketmanager
 

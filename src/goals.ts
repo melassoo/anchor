@@ -202,10 +202,9 @@ export function selectActiveGoals(goals: Goal[]): ShownGoal[] {
 	});
 }
 
-/** Every goal not among the shown ones (not active, or active beyond three), in the same order. */
-export function otherGoals(goals: Goal[], shown: ShownGoal[]): Goal[] {
-	const shownFiles = new Set(shown.map((goal) => goal.file));
-	return goals.filter((goal) => !shownFiles.has(goal.file)).sort(compareGoals);
+/** All goals in the order of `reihenfolge`, then by name. */
+export function sortGoals(goals: Goal[]): Goal[] {
+	return [...goals].sort(compareGoals);
 }
 
 export function currentStep(goal: Goal): Step | null {
@@ -281,4 +280,22 @@ export function replaceLine(
 	if (raw.slice(0, raw.length - ending.length) !== expected) return null;
 	lines[line] = replacement + ending;
 	return lines.join('\n');
+}
+
+/** The frontmatter key matching `name` in any case; an exactly lower-case key wins. */
+function keyFor(fm: Record<string, unknown>, name: string): string | null {
+	if (name in fm) return name;
+	return Object.keys(fm).find((key) => key.toLowerCase() === name) ?? null;
+}
+
+/**
+ * Sets a goal active (`status: aktiv`) or paused (`status: pausiert`) in place, keeping the
+ * key's spelling. Pausing also turns an older `aktiv: true` off, so the goal really stops.
+ */
+export function setActiveStatus(fm: Record<string, unknown>, active: boolean): void {
+	fm[keyFor(fm, 'status') ?? 'status'] = active ? 'aktiv' : 'pausiert';
+	const legacy = keyFor(fm, 'aktiv');
+	if (!active && legacy !== null && (fm[legacy] === true || hasWord(fm[legacy], 'true'))) {
+		fm[legacy] = false;
+	}
 }
