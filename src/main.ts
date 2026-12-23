@@ -3,8 +3,9 @@ import { createExampleGoals } from './example-goals';
 import { isInFolder } from './goal-source';
 import { AnchorSettings, AnchorSettingTab, readSettings } from './settings';
 import { FocusView, VIEW_TYPE_FOCUS } from './views/focus-view';
+import { GoalView, VIEW_TYPE_GOAL } from './views/goal-view';
 
-const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS];
+const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL];
 
 export default class AnchorPlugin extends Plugin {
 	settings!: AnchorSettings;
@@ -16,6 +17,7 @@ export default class AnchorPlugin extends Plugin {
 		await this.loadSettings();
 
 		this.registerView(VIEW_TYPE_FOCUS, (leaf) => new FocusView(leaf, this));
+		this.registerView(VIEW_TYPE_GOAL, (leaf) => new GoalView(leaf, this));
 
 		this.addRibbonIcon('target', 'Anchor öffnen', () => {
 			void this.openView(VIEW_TYPE_FOCUS);
@@ -24,6 +26,13 @@ export default class AnchorPlugin extends Plugin {
 			id: 'open',
 			name: 'Öffnen',
 			callback: () => void this.openView(VIEW_TYPE_FOCUS),
+		});
+
+		// Until the overview exists, this is the way to a goal page: the goal last chosen.
+		this.addCommand({
+			id: 'open-goal-page',
+			name: 'Ziel-Seite öffnen',
+			callback: () => void this.openView(VIEW_TYPE_GOAL, {}),
 		});
 
 		this.addCommand({
@@ -67,6 +76,9 @@ export default class AnchorPlugin extends Plugin {
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOCUS)) {
 			if (leaf.view instanceof FocusView) void leaf.view.refresh();
 		}
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_GOAL)) {
+			if (leaf.view instanceof GoalView) void leaf.view.refresh();
+		}
 	}
 
 	async addExampleGoals() {
@@ -89,12 +101,12 @@ export default class AnchorPlugin extends Plugin {
 	}
 
 	/** Shows a view in the existing Anchor tab, so the views replace each other instead of piling up tabs. */
-	async openView(viewType: string) {
+	async openView(viewType: string, state?: Record<string, unknown>) {
 		const { workspace } = this.app;
 		const leaf: WorkspaceLeaf =
 			this.findAnchorLeaf() ?? workspace.getLeaf('tab');
-		if (leaf.view.getViewType() !== viewType) {
-			await leaf.setViewState({ type: viewType, active: true });
+		if (state !== undefined || leaf.view.getViewType() !== viewType) {
+			await leaf.setViewState({ type: viewType, active: true, state });
 		}
 		await workspace.revealLeaf(leaf);
 	}

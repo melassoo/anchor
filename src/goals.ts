@@ -19,6 +19,11 @@ export interface Goal {
 	/** Vault path of the note; identifies the goal. */
 	file: string;
 	kurzname: string;
+	ziel: string | null;
+	warum: string | null;
+	geschafftWenn: string | null;
+	/** Raw `gehoert_zu` text, usually a `[[link]]`. */
+	gehoertZu: string | null;
 	/** The colour from frontmatter, or null when missing or unknown. */
 	farbe: GoalColor | null;
 	aktiv: boolean;
@@ -62,6 +67,15 @@ function asRecord(value: unknown): Record<string, unknown> {
 	return typeof value === 'object' && value !== null
 		? (value as Record<string, unknown>)
 		: {};
+}
+
+function readText(value: unknown): string | null {
+	return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+/** `status: aktiv` marks an active goal; the older `aktiv: true` still counts so existing notes keep working. */
+function isActiveStatus(value: unknown): boolean {
+	return typeof value === 'string' && value.trim().toLowerCase() === 'aktiv';
 }
 
 function readColor(value: unknown): GoalColor | null {
@@ -128,8 +142,12 @@ export function parseGoal(note: NoteInput): Goal {
 	return {
 		file: note.file,
 		kurzname,
+		ziel: readText(fm.ziel),
+		warum: readText(fm.warum),
+		geschafftWenn: readText(fm.geschafft_wenn),
+		gehoertZu: readText(fm.gehoert_zu),
 		farbe: readColor(fm.farbe),
-		aktiv: fm.aktiv === true,
+		aktiv: isActiveStatus(fm.status) || fm.aktiv === true,
 		reihenfolge:
 			typeof fm.reihenfolge === 'number' && Number.isFinite(fm.reihenfolge)
 				? fm.reihenfolge
@@ -170,6 +188,40 @@ export function nextStep(goal: Goal): Step | null {
 	const current = currentStep(goal);
 	if (!current) return null;
 	return goal.steps.find((step) => !step.done && step.line > current.line) ?? null;
+}
+
+export function doneSteps(goal: Goal): Step[] {
+	return goal.steps.filter((step) => step.done);
+}
+
+/** The open steps after the current one, at most `max`. */
+export function upcomingSteps(goal: Goal, max: number): Step[] {
+	const current = currentStep(goal);
+	if (!current) return [];
+	return goal.steps.filter((step) => !step.done && step.line > current.line).slice(0, max);
+}
+
+/** The colour a goal is shown in: the same as in the focus view when active, else its own or teal. */
+export function goalColor(goal: Goal, activeGoals: ShownGoal[]): GoalColor {
+	return activeGoals.find((shown) => shown.file === goal.file)?.color ?? goal.farbe ?? 'teal';
+}
+
+export interface NoteLink {
+	/** Link target as written, may include `#heading`. */
+	target: string;
+	text: string;
+}
+
+/** Reads `[[Note|Text]]`, `[[Note]]` or a bare note name, as Obsidian also writes frontmatter links. */
+export function parseNoteLink(value: string | null): NoteLink | null {
+	if (value === null) return null;
+	const trimmed = value.trim();
+	const inner = /^\[\[(.*)\]\]$/.exec(trimmed)?.[1] ?? trimmed;
+	const [rawTarget = '', ...alias] = inner.split('|');
+	const target = rawTarget.trim();
+	if (target === '') return null;
+	const text = alias.join('|').trim() || target.split('#')[0]!.trim() || target;
+	return { target, text };
 }
 
 /** The line with its checkbox set to done (`[x]`) or open (`[ ]`). */

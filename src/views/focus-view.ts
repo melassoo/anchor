@@ -10,6 +10,7 @@ import {
 	Step,
 	withCheckbox,
 } from '../goals';
+import { findByKey, focusedKey, updateBottomInset } from './view-dom';
 
 export const VIEW_TYPE_FOCUS = 'anchor-fokus';
 
@@ -64,20 +65,8 @@ export class FocusView extends ItemView {
 		this.updateBottomInset();
 	}
 
-	/**
-	 * On phones Obsidian's navigation bar floats over the bottom of the view, and its
-	 * height differs by version and setting, so measure how far it reaches in.
-	 */
 	private updateBottomInset(): void {
-		const bottom = this.contentEl.getBoundingClientRect().bottom;
-		let overlap = 0;
-		const bars = this.contentEl.doc.querySelectorAll<HTMLElement>('.mobile-navbar, .mobile-toolbar');
-		for (const bar of Array.from(bars)) {
-			const rect = bar.getBoundingClientRect();
-			if (rect.height === 0 || rect.top >= bottom) continue;
-			overlap = Math.max(overlap, bottom - rect.top);
-		}
-		this.contentEl.setCssProps({ '--anchor-bottom-inset': `${Math.ceil(overlap)}px` });
+		updateBottomInset(this.contentEl);
 	}
 
 	async onClose(): Promise<void> {
@@ -123,7 +112,7 @@ export class FocusView extends ItemView {
 		root.createEl('h1', { cls: 'anchor-task', text: 'Noch keine aktiven Ziele' });
 		root.createDiv({
 			cls: 'anchor-hint',
-			text: `Setze in einer Notiz im Ordner „${this.plugin.settings.zieleOrdner}“ im Frontmatter aktiv: true.`,
+			text: `Setze in einer Notiz im Ordner „${this.plugin.settings.zieleOrdner}“ im Frontmatter status: aktiv.`,
 		});
 	}
 
@@ -287,9 +276,7 @@ export class FocusView extends ItemView {
 	}
 
 	private focusedKey(): string | null {
-		const active = this.contentEl.doc.activeElement;
-		if (!active?.instanceOf(HTMLElement) || !this.contentEl.contains(active)) return null;
-		return active.dataset.anchorKey ?? null;
+		return focusedKey(this.contentEl);
 	}
 
 	/** Redrawing replaces the buttons; put keyboard focus back on the matching one. */
@@ -301,9 +288,6 @@ export class FocusView extends ItemView {
 	}
 
 	private findByKey(key: string): HTMLElement | null {
-		for (const el of Array.from(this.contentEl.querySelectorAll<HTMLElement>('[data-anchor-key]'))) {
-			if (el.dataset.anchorKey === key) return el;
-		}
-		return null;
+		return findByKey(this.contentEl, key);
 	}
 }
