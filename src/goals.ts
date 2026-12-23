@@ -74,6 +74,16 @@ function readText(value: unknown): string | null {
 }
 
 /** `status: aktiv` marks an active goal; the older `aktiv: true` still counts so existing notes keep working. */
+/** Property names count regardless of case (`Status` = `status`); an exactly lower-case name wins. */
+function lowerCaseKeys(record: Record<string, unknown>): Record<string, unknown> {
+	const result: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(record)) {
+		const lower = key.toLowerCase();
+		if (!(lower in result) || key === lower) result[lower] = value;
+	}
+	return result;
+}
+
 function isActiveStatus(value: unknown): boolean {
 	return typeof value === 'string' && value.trim().toLowerCase() === 'aktiv';
 }
@@ -134,7 +144,7 @@ function readSteps(note: NoteInput, kurzname: string): Step[] {
 
 /** Builds a goal from a note; frontmatter is untrusted and may be missing or mistyped. */
 export function parseGoal(note: NoteInput): Goal {
-	const fm = asRecord(note.frontmatter);
+	const fm = lowerCaseKeys(asRecord(note.frontmatter));
 	const kurzname =
 		typeof fm.kurzname === 'string' && fm.kurzname.trim() !== ''
 			? fm.kurzname.trim()
