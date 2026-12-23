@@ -30,15 +30,15 @@ let sectionCount = 0;
 
 /** Sense and path of one goal, light and calm. */
 export class GoalView extends ItemView {
-	private file: string | null = null;
+	private goalFile: string | null = null;
 	private goal: Goal | null = null;
 	private color: GoalColor = 'teal';
 	private isActive = false;
 	private hasActiveGoals = false;
-	private loaded = false;
+	private hasLoaded = false;
 	private narrow = false;
 	/** Null until the page was first drawn at a known width; then kept across redraws. */
-	private open: OpenSections | null = null;
+	private openSections: OpenSections | null = null;
 	private loadCount = 0;
 	private readonly idPrefix = `anchor-goal-${++sectionCount}`;
 
@@ -62,15 +62,15 @@ export class GoalView extends ItemView {
 	}
 
 	getState(): Record<string, unknown> {
-		return { ...super.getState(), file: this.file };
+		return { ...super.getState(), file: this.goalFile };
 	}
 
 	async setState(state: unknown, result: ViewStateResult): Promise<void> {
 		const file = typeof state === 'object' && state !== null ? (state as Record<string, unknown>).file : null;
 		const next = typeof file === 'string' ? file : null;
-		if (next === null || next !== this.file) {
-			this.file = next;
-			this.open = null;
+		if (next === null || next !== this.goalFile) {
+			this.goalFile = next;
+			this.openSections = null;
 		}
 		await this.refresh();
 		await super.setState(state, result);
@@ -86,7 +86,7 @@ export class GoalView extends ItemView {
 		updateBottomInset(this.contentEl);
 		const width = this.contentEl.clientWidth;
 		if (width === 0) return;
-		if ((width < NARROW_MAX_WIDTH) !== this.narrow || this.open === null) this.render();
+		if ((width < NARROW_MAX_WIDTH) !== this.narrow || this.openSections === null) this.render();
 	}
 
 	async onClose(): Promise<void> {
@@ -99,12 +99,12 @@ export class GoalView extends ItemView {
 		const goals = await loadGoals(this.app, this.plugin.settings.zieleOrdner);
 		if (count !== this.loadCount) return;
 		const active = selectActiveGoals(goals);
-		if (this.file === null) this.file = this.fallbackFile(active);
-		this.goal = goals.find((goal) => goal.file === this.file) ?? null;
-		this.isActive = active.some((goal) => goal.file === this.file);
+		if (this.goalFile === null) this.goalFile = this.fallbackFile(active);
+		this.goal = goals.find((goal) => goal.file === this.goalFile) ?? null;
+		this.isActive = active.some((goal) => goal.file === this.goalFile);
 		this.hasActiveGoals = active.length > 0;
 		this.color = this.goal ? goalColor(this.goal, active) : 'teal';
-		this.loaded = true;
+		this.hasLoaded = true;
 		this.render();
 	}
 
@@ -119,14 +119,14 @@ export class GoalView extends ItemView {
 
 	// Listeners sit on elements that each render throws away, so plain addEventListener is enough.
 	private render(): void {
-		if (!this.loaded) return;
+		if (!this.hasLoaded) return;
 		const key = focusedKey(this.contentEl);
 		const width = this.contentEl.clientWidth;
 		if (width > 0) {
 			this.narrow = width < NARROW_MAX_WIDTH;
-			this.open ??= this.initialOpen(this.narrow);
+			this.openSections ??= this.initialOpen(this.narrow);
 		}
-		const open = this.open ?? this.initialOpen(this.narrow);
+		const open = this.openSections ?? this.initialOpen(this.narrow);
 
 		this.contentEl.empty();
 		const root = this.contentEl.createDiv({ cls: `anchor-goal-page anchor-color-${this.color}` });
@@ -157,7 +157,7 @@ export class GoalView extends ItemView {
 	}
 
 	private renderMissing(root: HTMLElement): void {
-		const text = this.file === null && !this.hasActiveGoals
+		const text = this.goalFile === null && !this.hasActiveGoals
 			? 'Noch keine aktiven Ziele'
 			: 'Dieses Ziel wurde nicht gefunden.';
 		root.createEl('h1', { cls: 'anchor-goal-name', text });
@@ -303,7 +303,7 @@ export class GoalView extends ItemView {
 		const chevron = button.createSpan({ cls: 'anchor-section-chevron' });
 		setIcon(chevron, isOpen ? 'chevron-up' : 'chevron-down');
 		button.addEventListener('click', () => {
-			this.open = { ...open, [section]: !isOpen };
+			this.openSections = { ...open, [section]: !isOpen };
 			this.render();
 		});
 		return isOpen ? wrap.createDiv({ cls: 'anchor-section-list', attr: { id } }) : null;

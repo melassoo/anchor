@@ -126,3 +126,4 @@ too large to review.
 - Annahme: Kurzname und "Gehört zu" öffnen die Notiz in einem neuen Tab, damit Anchor offen bleibt (wie "Notiz öffnen" in der Fokusansicht).
 - Tab-Titel der Ziel-Seite: der Kurzname.
 - Beim Bauen geprüft (Schein-DOM, 39 Prüfungen grün): beide Anordnungen, Anfangszustände der Bereiche je nach Breite und Einstellung, Auf- und Zuklappen, fehlende Felder ohne leere Blöcke, alle erledigt, keine Schritte, gelöschte Notiz, nicht aktives Ziel, keine aktiven Ziele, "Jetzt arbeiten" im selben Blatt, Links in neuen Tab, Neuzeichnen mit erhaltenem Zustand und Fokus, Wechsel der Breite. Nicht gesehen: echtes Layout, Schriften und Abstände (kein Browser).
+- Erster Test im Vault (0.3.2): Ziel-Seite blieb schwarz. Ursache: das Feld `open` überschrieb die interne Methode `View.open`, mit der Obsidian eine Ansicht startet. Felder umbenannt (`openSections`, `hasLoaded`, `goalFile`); die Attrappe ruft jetzt wie Obsidian `open()` auf. Test-Version 0.3.3.
