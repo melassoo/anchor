@@ -299,3 +299,18 @@ export function setActiveStatus(fm: Record<string, unknown>, active: boolean): v
 		fm[legacy] = false;
 	}
 }
+
+/**
+ * The goal "Jetzt arbeiten" opens, so nobody has to choose: the last chosen goal while it
+ * still has an open step, else the next active goal with one, else the last or first active.
+ */
+export function workGoal(active: ShownGoal[], last: string | null): ShownGoal | null {
+	if (active.length === 0) return null;
+	const lastIndex = active.findIndex((goal) => goal.file === last);
+	const start = lastIndex === -1 ? 0 : lastIndex;
+	for (let offset = 0; offset < active.length; offset++) {
+		const goal = active[(start + offset) % active.length]!;
+		if (currentStep(goal) !== null) return goal;
+	}
+	return active[start]!;
+}

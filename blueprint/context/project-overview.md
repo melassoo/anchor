@@ -1,6 +1,6 @@
 # Anchor - Project Overview
 
-<!-- blueprint:source-hash 8150c896f24fcfa29963782ee7c96e78b5795be06124dc8f1921c05bf04600e6 -->
+<!-- blueprint:source-hash 6253e01b8585b7cd46e1724297b038dee52c703d4a29e488f47b1ca3b847bc92 -->
 
 > Ein Obsidian-Plugin, das Ziele aus normalen Notizen liest und sie in drei ruhigen Ansichten zeigt, auf PC und Handy.
 

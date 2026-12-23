@@ -2,7 +2,7 @@ import { ItemView, setIcon, WorkspaceLeaf } from 'obsidian';
 import type AnchorPlugin from '../main';
 import { loadGoals } from '../goal-source';
 import { currentStep, Goal, progress, selectActiveGoals, ShownGoal } from '../goals';
-import { findByKey, focusedKey, updateBottomInset } from './view-dom';
+import { findByKey, focusedKey, renderWorkNowButton, updateBottomInset } from './view-dom';
 import { VIEW_TYPE_ALL_GOALS, VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL, VIEW_TYPE_OVERVIEW } from './view-types';
 
 /** Below this width the overview uses the phone layout, also in a narrow desktop tab. */
@@ -84,6 +84,7 @@ export class OverviewView extends ItemView {
 			if (!this.narrow) this.renderStage(root, chosen);
 		}
 		this.renderAllGoalsLink(root);
+		renderWorkNowButton(root, () => void this.plugin.startWork());
 		if (key !== null) findByKey(this.contentEl, key)?.focus();
 		updateBottomInset(this.contentEl);
 	}
