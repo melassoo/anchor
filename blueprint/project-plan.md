@@ -27,6 +27,8 @@ Community-Plugin.
   zwischen Zielen, "Worum geht's?", Erledigt mit Rückgängig
 - **Ziel-Seite**: Sinn und Weg eines Ziels, Knopf "Jetzt arbeiten"
 - **Übersicht**: höchstens 3 aktive Ziele, Klick führt zur Ziel-Seite
+- **Alle Ziele**: ruhige Liste aller Ziele; ein Schalter je Ziel setzt `status: aktiv`
+  oder `status: pausiert`, höchstens 3 aktiv
 
 Weg: Übersicht -> Ziel-Seite -> Fokusansicht. Die Ansichten lösen sich im Tab ab,
 statt immer neue Tabs zu öffnen.
@@ -72,7 +74,8 @@ keine Schritte" mit einem Link zur Notiz.
 - TypeScript, esbuild und npm, auf Basis des offiziellen Beispiel-Plugins
 - Plugin-ID `anchor`, `isDesktopOnly: false`, keine Node- oder Electron-Module
 - jede Ansicht ist eine eigene `ItemView`
-- Lesen über `metadataCache`, Abhaken nur über `app.vault.process`
+- Lesen über `metadataCache`, Abhaken nur über `app.vault.process`, Aktiv-Schalter
+  nur über `app.fileManager.processFrontMatter`
 - kein Netzwerk, keine externen Dienste, keine KI
 
 ## 6. Monetize
