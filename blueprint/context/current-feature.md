@@ -42,6 +42,12 @@ im Tab ab, offene Ansichten aktualisieren sich bei Änderungen von außen.
 - Übersicht: Bereich „Weitere Ziele“ entfällt, leiser Link „Alle Ziele ›“ unten,
   auch ohne aktive Ziele. Fläche: kein Auffüllen mehr, feste Mindesthöhe.
 
+- Nachtrag nach Test 0.5.0: statt Liste Galeriekarten (Farbpunkt, Kurzname,
+  `ziel`, Fortschrittsbalken, Schalter). Knopf „Ziele durchgehen →“: ein Ziel
+  groß auf seiner Farbe (Kurzname, `ziel`, `warum`), „Ja, aktiv“ / „Nein,
+  pausieren“ schreibt und zeigt das nächste; „‹ Zurück“, „Beenden“, am Ende
+  „Alle Ziele durchgesehen.“ mit „Fertig“. Grenze 3 zeigt dort denselben Hinweis.
+
 ## Out of scope
 
 - Reihenfolge ändern, Ziele anlegen oder löschen, andere Properties schreiben.

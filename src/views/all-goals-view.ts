@@ -1,7 +1,16 @@
 import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
 import type AnchorPlugin from '../main';
 import { loadGoals } from '../goal-source';
-import { Goal, goalColor, MAX_ACTIVE_GOALS, selectActiveGoals, setActiveStatus, ShownGoal, sortGoals } from '../goals';
+import {
+	Goal,
+	goalColor,
+	MAX_ACTIVE_GOALS,
+	progress,
+	selectActiveGoals,
+	setActiveStatus,
+	ShownGoal,
+	sortGoals,
+} from '../goals';
 import { findByKey, focusedKey, renderOverviewLink, updateBottomInset } from './view-dom';
 import { VIEW_TYPE_ALL_GOALS, VIEW_TYPE_GOAL, VIEW_TYPE_OVERVIEW } from './view-types';
 
@@ -16,11 +25,20 @@ interface PendingSwitch {
 	written: boolean;
 }
 
-/** Every goal in one calm list, with a switch for which ones are active. */
+/** Going through the goals one at a time; the order is fixed when it starts. */
+interface Review {
+	files: string[];
+	index: number;
+}
+
+/** Every goal as a gallery card, and a way to decide on each goal one at a time. */
 export class AllGoalsView extends ItemView {
 	private goals: Goal[] = [];
 	private shown: ShownGoal[] = [];
 	private readonly pending = new Map<string, PendingSwitch>();
+	private review: Review | null = null;
+	/** The goal whose card or review page last showed the limit hint, until the next decision. */
+	private limitFile: string | null = null;
 	private hasLoaded = false;
 	private narrow = false;
 	private loadCount = 0;
@@ -41,7 +59,7 @@ export class AllGoalsView extends ItemView {
 	}
 
 	getIcon(): string {
-		return 'list';
+		return 'layout-grid';
 	}
 
 	async onOpen(): Promise<void> {
@@ -79,6 +97,10 @@ export class AllGoalsView extends ItemView {
 		return this.pending.get(goal.file)?.active ?? goal.aktiv;
 	}
 
+	private activeCount(): number {
+		return this.goals.filter((goal) => this.isActive(goal)).length;
+	}
+
 	// Listeners sit on elements that each render throws away, so plain addEventListener is enough.
 	private render(): void {
 		if (!this.hasLoaded) return;
@@ -87,13 +109,21 @@ export class AllGoalsView extends ItemView {
 		if (width > 0) this.narrow = width < NARROW_MAX_WIDTH;
 
 		this.contentEl.empty();
+		if (this.review) this.renderReview(this.review);
+		else this.renderGallery();
+		if (key !== null) findByKey(this.contentEl, key)?.focus();
+		updateBottomInset(this.contentEl);
+	}
+
+	private renderGallery(): void {
 		const root = this.contentEl.createDiv({ cls: 'anchor-all-goals' });
 		if (this.narrow) root.addClass('is-narrow');
 		renderOverviewLink(root, () => void this.leaf.setViewState({ type: VIEW_TYPE_OVERVIEW, active: true }));
 
 		const head = root.createDiv({ cls: 'anchor-all-head' });
-		head.createEl('h1', { cls: 'anchor-all-title', text: 'Alle Ziele' });
-		head.createDiv({
+		const titles = head.createDiv({ cls: 'anchor-all-titles' });
+		titles.createEl('h1', { cls: 'anchor-all-title', text: 'Alle Ziele' });
+		titles.createDiv({
 			cls: 'anchor-all-hint',
 			text: 'Aktive Ziele stehen in der Übersicht und in der Fokusansicht, höchstens drei.',
 		});
@@ -103,31 +133,41 @@ export class AllGoalsView extends ItemView {
 				cls: 'anchor-all-hint',
 				text: `Noch keine Ziele. Lege eine Notiz im Ordner „${this.plugin.settings.zieleOrdner}“ an oder setze im Frontmatter type: Ziel.`,
 			});
-		} else {
-			const list = root.createEl('ul', { cls: 'anchor-all-list' });
-			for (const goal of this.goals) this.renderRow(list, goal);
+			return;
 		}
-		if (key !== null) findByKey(this.contentEl, key)?.focus();
-		updateBottomInset(this.contentEl);
+		const start = head.createEl('button', {
+			cls: 'anchor-review-start',
+			text: 'Ziele durchgehen →',
+			attr: { 'data-anchor-key': 'review-start' },
+		});
+		start.addEventListener('click', () => this.startReview());
+
+		const grid = root.createEl('ul', { cls: 'anchor-all-grid' });
+		for (const goal of this.goals) this.renderCard(grid, goal);
 	}
 
-	private renderRow(list: HTMLElement, goal: Goal): void {
+	private renderCard(grid: HTMLElement, goal: Goal): void {
 		const active = this.isActive(goal);
-		const row = list.createEl('li', {
-			cls: `anchor-all-row anchor-color-${goalColor(goal, this.shown)}`,
+		const card = grid.createEl('li', {
+			cls: `anchor-all-card anchor-color-${goalColor(goal, this.shown)}`,
 		});
-		if (!active) row.addClass('is-paused');
-		const line = row.createDiv({ cls: 'anchor-all-line' });
+		if (!active) card.addClass('is-paused');
 
-		const name = line.createEl('button', {
-			cls: 'anchor-all-name',
-			attr: { 'data-anchor-key': `name:${goal.file}` },
+		const open = card.createEl('button', {
+			cls: 'anchor-all-open',
+			attr: { 'data-anchor-key': `card:${goal.file}` },
 		});
+		const name = open.createDiv({ cls: 'anchor-all-name' });
 		name.createSpan({ cls: 'anchor-tile-dot', attr: { 'aria-hidden': 'true' } });
 		name.createSpan({ text: goal.kurzname });
-		name.addEventListener('click', () => void this.openGoalPage(goal));
+		if (goal.ziel) open.createDiv({ cls: 'anchor-all-ziel', text: goal.ziel });
+		const bar = open.createDiv({ cls: 'anchor-tile-bar', attr: { 'aria-hidden': 'true' } });
+		bar.createDiv({ cls: 'anchor-tile-fill' }).setCssProps({
+			'--anchor-progress': `${Math.round(progress(goal) * 100)}%`,
+		});
+		open.addEventListener('click', () => void this.openGoalPage(goal));
 
-		const toggle = line.createEl('button', {
+		const toggle = card.createEl('button', {
 			cls: 'anchor-switch',
 			attr: {
 				role: 'switch',
@@ -139,21 +179,139 @@ export class AllGoalsView extends ItemView {
 		toggle.createSpan({ cls: 'anchor-switch-text', text: active ? 'Aktiv' : 'Pausiert', attr: { 'aria-hidden': 'true' } });
 		toggle.createSpan({ cls: 'anchor-switch-track', attr: { 'aria-hidden': 'true' } }).createSpan({ cls: 'anchor-switch-thumb' });
 		if (this.pending.has(goal.file)) toggle.disabled = true;
-		toggle.addEventListener('click', () => void this.flip(goal, row));
+		toggle.addEventListener('click', () => void this.decide(goal, !active));
+		if (this.limitFile === goal.file) {
+			card.createDiv({ cls: 'anchor-all-limit', text: LIMIT_HINT, attr: { role: 'status' } });
+		}
 	}
 
-	private async flip(goal: Goal, row: HTMLElement): Promise<void> {
-		if (this.pending.has(goal.file)) return;
-		const active = !this.isActive(goal);
-		if (active && this.goals.filter((g) => this.isActive(g)).length >= MAX_ACTIVE_GOALS) {
-			this.showLimitHint(row);
+	private startReview(): void {
+		this.limitFile = null;
+		this.review = { files: this.goals.map((goal) => goal.file), index: 0 };
+		this.render();
+		findByKey(this.contentEl, 'review-yes')?.focus();
+	}
+
+	private endReview(): void {
+		this.review = null;
+		this.limitFile = null;
+		this.render();
+		findByKey(this.contentEl, 'review-start')?.focus();
+	}
+
+	/** One goal, large, with yes or no; a goal deleted meanwhile is skipped. */
+	private renderReview(review: Review): void {
+		while (review.index < review.files.length && !this.goalAt(review, review.index)) review.index++;
+		const goal = this.goalAt(review, review.index);
+		const root = this.contentEl.createDiv({ cls: 'anchor-review' });
+		if (this.narrow) root.addClass('is-narrow');
+
+		const top = root.createDiv({ cls: 'anchor-review-top' });
+		const back = top.createEl('button', {
+			cls: 'anchor-review-quiet',
+			text: review.index > 0 && goal ? '‹ Zurück' : '‹ Alle Ziele',
+			attr: { 'data-anchor-key': 'review-back' },
+		});
+		back.addEventListener('click', () => {
+			if (review.index > 0 && goal) this.step(review, -1);
+			else this.endReview();
+		});
+		if (goal) {
+			const stop = top.createEl('button', {
+				cls: 'anchor-review-quiet',
+				text: 'Beenden',
+				attr: { 'data-anchor-key': 'review-stop' },
+			});
+			stop.addEventListener('click', () => this.endReview());
+		}
+
+		if (!goal) {
+			root.addClass('is-done');
+			const body = root.createDiv({ cls: 'anchor-review-body' });
+			body.createEl('h1', { cls: 'anchor-review-name', text: 'Alle Ziele durchgesehen.' });
+			const actions = root.createDiv({ cls: 'anchor-review-actions' });
+			const done = actions.createEl('button', {
+				cls: 'anchor-review-yes',
+				text: 'Fertig',
+				attr: { 'data-anchor-key': 'review-done' },
+			});
+			done.addEventListener('click', () => this.endReview());
 			return;
+		}
+
+		const active = this.isActive(goal);
+		root.addClass(`anchor-color-${goalColor(goal, this.shown)}`);
+		const body = root.createDiv({ cls: 'anchor-review-body' });
+		body.createDiv({ cls: 'anchor-review-state', text: active ? 'Gerade aktiv' : 'Gerade pausiert' });
+		body.createEl('h1', { cls: 'anchor-review-name', text: goal.kurzname });
+		if (goal.ziel) body.createDiv({ cls: 'anchor-review-ziel', text: goal.ziel });
+		if (goal.warum) {
+			const why = body.createDiv({ cls: 'anchor-review-warum' });
+			why.createDiv({ cls: 'anchor-review-label', text: 'Warum mir das wichtig ist' });
+			why.createDiv({ text: goal.warum });
+		}
+
+		const actions = root.createDiv({ cls: 'anchor-review-actions' });
+		if (this.limitFile === goal.file) {
+			actions.createDiv({ cls: 'anchor-review-limit', text: LIMIT_HINT, attr: { role: 'status' } });
+		}
+		const busy = this.pending.has(goal.file);
+		const yes = actions.createEl('button', {
+			cls: 'anchor-review-yes',
+			text: 'Ja, aktiv',
+			attr: { 'data-anchor-key': 'review-yes' },
+		});
+		yes.disabled = busy;
+		yes.addEventListener('click', () => void this.answer(review, goal, true));
+		const no = actions.createEl('button', {
+			cls: 'anchor-review-no',
+			text: 'Nein, pausieren',
+			attr: { 'data-anchor-key': 'review-no' },
+		});
+		no.disabled = busy;
+		no.addEventListener('click', () => void this.answer(review, goal, false));
+	}
+
+	private goalAt(review: Review, index: number): Goal | null {
+		const file = review.files[index];
+		return this.goals.find((goal) => goal.file === file) ?? null;
+	}
+
+	/** Moves to the next or previous goal that still exists. */
+	private step(review: Review, by: 1 | -1): void {
+		let index = review.index + by;
+		while (index > 0 && index < review.files.length && !this.goalAt(review, index)) index += by;
+		review.index = Math.max(0, index);
+		this.limitFile = null;
+		this.render();
+		findByKey(this.contentEl, review.index < review.files.length ? 'review-yes' : 'review-done')?.focus();
+	}
+
+	private async answer(review: Review, goal: Goal, active: boolean): Promise<void> {
+		if (await this.decide(goal, active)) this.step(review, 1);
+	}
+
+	/**
+	 * Sets a goal active or paused. Returns false when nothing was decided: the limit of
+	 * three was reached, or the note could not be written.
+	 */
+	private async decide(goal: Goal, active: boolean): Promise<boolean> {
+		if (this.pending.has(goal.file)) return false;
+		if (active === this.isActive(goal)) {
+			this.limitFile = null;
+			return true;
+		}
+		if (active && this.activeCount() >= MAX_ACTIVE_GOALS) {
+			this.limitFile = goal.file;
+			this.render();
+			return false;
 		}
 		const file = this.app.vault.getFileByPath(goal.file);
 		if (!(file instanceof TFile)) {
 			new Notice(`„${goal.kurzname}“ wurde nicht gefunden.`);
-			return;
+			return false;
 		}
+		this.limitFile = null;
 		const entry: PendingSwitch = { active, written: false };
 		this.pending.set(goal.file, entry);
 		this.render();
@@ -167,18 +325,13 @@ export class AllGoalsView extends ItemView {
 			this.pending.delete(goal.file);
 			new Notice(`„${goal.kurzname}“ konnte nicht geändert werden.`);
 			await this.refresh();
-			return;
+			return false;
 		}
 		// The note's change event redraws every view; should it not come, read the notes anyway.
 		this.contentEl.win.setTimeout(() => {
 			if (this.pending.get(goal.file) === entry) void this.refresh();
 		}, 2000);
-	}
-
-	/** The quiet line under the row; it stays until the next redraw. */
-	private showLimitHint(row: HTMLElement): void {
-		for (const old of Array.from(this.contentEl.querySelectorAll('.anchor-all-limit'))) old.remove();
-		row.createDiv({ cls: 'anchor-all-limit', text: LIMIT_HINT, attr: { role: 'status' } });
+		return true;
 	}
 
 	private async openGoalPage(goal: Goal): Promise<void> {
