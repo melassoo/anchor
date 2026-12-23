@@ -11,7 +11,7 @@ import {
 	ShownGoal,
 	sortGoals,
 } from '../goals';
-import { findByKey, focusedKey, renderOverviewLink, updateBottomInset } from './view-dom';
+import { findByKey, focusedKey, renderOverviewLink, renderWorkNowButton, updateBottomInset } from './view-dom';
 import { VIEW_TYPE_ALL_GOALS, VIEW_TYPE_GOAL, VIEW_TYPE_OVERVIEW } from './view-types';
 
 /** Below this width the page uses the phone layout, also in a narrow desktop tab. */
@@ -144,6 +144,7 @@ export class AllGoalsView extends ItemView {
 
 		const grid = root.createEl('ul', { cls: 'anchor-all-grid' });
 		for (const goal of this.goals) this.renderCard(grid, goal);
+		renderWorkNowButton(root, () => void this.plugin.startWork());
 	}
 
 	private renderCard(grid: HTMLElement, goal: Goal): void {

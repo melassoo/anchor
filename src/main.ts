@@ -1,6 +1,7 @@
 import { debounce, Notice, Plugin, TAbstractFile, WorkspaceLeaf } from 'obsidian';
 import { createExampleGoals } from './example-goals';
-import { goalFiles, isGoalFile } from './goal-source';
+import { goalFiles, isGoalFile, loadGoals } from './goal-source';
+import { selectActiveGoals, ShownGoal, workGoal } from './goals';
 import { AnchorSettings, AnchorSettingTab, readSettings } from './settings';
 import { AllGoalsView } from './views/all-goals-view';
 import { FocusView } from './views/focus-view';
@@ -26,8 +27,11 @@ export default class AnchorPlugin extends Plugin {
 		this.registerView(VIEW_TYPE_OVERVIEW, (leaf) => new OverviewView(leaf, this));
 		this.registerView(VIEW_TYPE_ALL_GOALS, (leaf) => new AllGoalsView(leaf, this));
 
-		this.addRibbonIcon('target', 'Anchor öffnen', () => {
-			void this.openView(VIEW_TYPE_FOCUS);
+		this.addRibbonIcon('target', 'Jetzt arbeiten', () => void this.startWork());
+		this.addCommand({
+			id: 'work-now',
+			name: 'Jetzt arbeiten',
+			callback: () => void this.startWork(),
 		});
 		this.addCommand({
 			id: 'open',
@@ -109,6 +113,35 @@ export default class AnchorPlugin extends Plugin {
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_ALL_GOALS)) {
 			if (leaf.view instanceof AllGoalsView) void leaf.view.refresh();
 		}
+	}
+
+	/** Opens the focus view on a goal Anchor picks itself; without active goals, "Alle Ziele". */
+	async startWork() {
+		let goal: ShownGoal | null;
+		try {
+			const goals = await loadGoals(this.app, this.settings.zieleOrdner);
+			goal = workGoal(selectActiveGoals(goals), this.settings.letztesZiel);
+		} catch (error) {
+			console.error('Anchor: Ziele konnten nicht gelesen werden', error);
+			new Notice('Die Ziele konnten nicht gelesen werden.');
+			return;
+		}
+		if (!goal) {
+			await this.openView(VIEW_TYPE_ALL_GOALS);
+			new Notice('Noch kein Ziel aktiv. Schalte hier eins ein.');
+			return;
+		}
+		if (goal.file !== this.settings.letztesZiel) {
+			this.settings.letztesZiel = goal.file;
+			try {
+				await this.saveSettings();
+			} catch (error) {
+				console.error('Anchor: Ziel konnte nicht gemerkt werden', error);
+				new Notice('Das Ziel konnte nicht gemerkt werden.');
+			}
+		}
+		await this.openView(VIEW_TYPE_FOCUS);
+		this.refreshViews();
 	}
 
 	async addExampleGoals() {

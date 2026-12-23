@@ -13,7 +13,7 @@ import {
 	ShownGoal,
 	upcomingSteps,
 } from '../goals';
-import { findByKey, focusedKey, renderOverviewLink, updateBottomInset } from './view-dom';
+import { findByKey, focusedKey, renderOverviewLink, renderWorkNowButton, updateBottomInset } from './view-dom';
 import { VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL, VIEW_TYPE_OVERVIEW } from './view-types';
 
 /** Below this width the page uses the phone layout, also in a narrow desktop tab. */
@@ -151,6 +151,9 @@ export class GoalView extends ItemView {
 			this.renderDone(way, goal, open);
 			this.renderNext(way, goal, open);
 		}
+		// The "Gerade dran" card already has its own "Jetzt arbeiten" for this goal; never show two.
+		const hasOwnWorkButton = goal !== null && this.isActive && currentStep(goal) !== null;
+		if (!hasOwnWorkButton) renderWorkNowButton(root, () => void this.plugin.startWork());
 		if (key !== null) findByKey(this.contentEl, key)?.focus();
 		updateBottomInset(this.contentEl);
 	}
