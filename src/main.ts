@@ -1,13 +1,16 @@
 import { debounce, Notice, Plugin, TAbstractFile, WorkspaceLeaf } from 'obsidian';
 import { createExampleGoals } from './example-goals';
-import { isInFolder } from './goal-source';
+import { goalFiles, isGoalFile } from './goal-source';
 import { AnchorSettings, AnchorSettingTab, readSettings } from './settings';
 import { FocusView, VIEW_TYPE_FOCUS } from './views/focus-view';
+import { GoalView, VIEW_TYPE_GOAL } from './views/goal-view';
 
-const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS];
+const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL];
 
 export default class AnchorPlugin extends Plugin {
 	settings!: AnchorSettings;
+	/** Goal notes at the last redraw, so a note that stops being a goal still triggers one. */
+	private goalPaths = new Set<string>();
 
 	/** Coalesces bursts of vault events, e.g. a sync touching several notes. */
 	private readonly scheduleRefresh = debounce(() => this.refreshViews(), 150, true);
@@ -16,6 +19,7 @@ export default class AnchorPlugin extends Plugin {
 		await this.loadSettings();
 
 		this.registerView(VIEW_TYPE_FOCUS, (leaf) => new FocusView(leaf, this));
+		this.registerView(VIEW_TYPE_GOAL, (leaf) => new GoalView(leaf, this));
 
 		this.addRibbonIcon('target', 'Anchor öffnen', () => {
 			void this.openView(VIEW_TYPE_FOCUS);
@@ -24,6 +28,13 @@ export default class AnchorPlugin extends Plugin {
 			id: 'open',
 			name: 'Öffnen',
 			callback: () => void this.openView(VIEW_TYPE_FOCUS),
+		});
+
+		// Until the overview exists, this is the way to a goal page: the goal last chosen.
+		this.addCommand({
+			id: 'open-goal-page',
+			name: 'Ziel-Seite öffnen',
+			callback: () => void this.openView(VIEW_TYPE_GOAL, {}),
 		});
 
 		this.addCommand({
@@ -37,7 +48,11 @@ export default class AnchorPlugin extends Plugin {
 	}
 
 	private watchGoalNotes() {
-		const touchesGoals = (path: string) => isInFolder(path, this.settings.zieleOrdner);
+		const touchesGoals = (path: string) => {
+			if (this.goalPaths.has(path)) return true;
+			const file = this.app.vault.getFileByPath(path);
+			return file !== null && isGoalFile(this.app, file, this.settings.zieleOrdner);
+		};
 		this.registerEvent(
 			this.app.metadataCache.on('changed', (file) => {
 				if (touchesGoals(file.path)) this.scheduleRefresh();
@@ -64,8 +79,12 @@ export default class AnchorPlugin extends Plugin {
 
 	/** Redraws every open Anchor view from the notes. */
 	refreshViews() {
+		this.goalPaths = new Set(goalFiles(this.app, this.settings.zieleOrdner).map((file) => file.path));
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOCUS)) {
 			if (leaf.view instanceof FocusView) void leaf.view.refresh();
+		}
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_GOAL)) {
+			if (leaf.view instanceof GoalView) void leaf.view.refresh();
 		}
 	}
 
@@ -89,12 +108,12 @@ export default class AnchorPlugin extends Plugin {
 	}
 
 	/** Shows a view in the existing Anchor tab, so the views replace each other instead of piling up tabs. */
-	async openView(viewType: string) {
+	async openView(viewType: string, state?: Record<string, unknown>) {
 		const { workspace } = this.app;
 		const leaf: WorkspaceLeaf =
 			this.findAnchorLeaf() ?? workspace.getLeaf('tab');
-		if (leaf.view.getViewType() !== viewType) {
-			await leaf.setViewState({ type: viewType, active: true });
+		if (state !== undefined || leaf.view.getViewType() !== viewType) {
+			await leaf.setViewState({ type: viewType, active: true, state });
 		}
 		await workspace.revealLeaf(leaf);
 	}

@@ -1,12 +1,18 @@
 import { App, TFile } from 'obsidian';
-import { Goal, parseGoal } from './goals';
+import { Goal, isGoalType, parseGoal } from './goals';
 
+/** Folder names match in any case, so `ziele/` is the same as `Ziele/`. */
 export function isInFolder(path: string, folder: string): boolean {
-	return path.startsWith(`${folder}/`);
+	return path.toLowerCase().startsWith(`${folder.toLowerCase()}/`);
+}
+
+/** A goal note lies in the goals folder or carries `type: Ziel`. */
+export function isGoalFile(app: App, file: TFile, folder: string): boolean {
+	return isInFolder(file.path, folder) || isGoalType(app.metadataCache.getFileCache(file)?.frontmatter);
 }
 
 export function goalFiles(app: App, folder: string): TFile[] {
-	return app.vault.getMarkdownFiles().filter((file) => isInFolder(file.path, folder));
+	return app.vault.getMarkdownFiles().filter((file) => isGoalFile(app, file, folder));
 }
 
 /** Reads every goal note in the folder; a note that cannot be read is skipped and logged. */

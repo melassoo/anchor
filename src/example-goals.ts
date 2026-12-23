@@ -15,7 +15,7 @@ warum: Damit Leute meinen KI-Workshop finden, ohne dass ich jeden einzeln anspre
 geschafft_wenn: die erste Anmeldung über die Website kommt.
 gehoert_zu: "[[KI-Workshop]]"
 farbe: teal
-aktiv: true
+status: aktiv
 reihenfolge: 1
 ---
 
@@ -37,7 +37,7 @@ ziel: Der erste KI-Workshop hat mit mindestens fünf Teilnehmenden stattgefunden
 warum: Ich möchte zeigen, wie KI im Alltag wirklich hilft, und damit Geld verdienen.
 geschafft_wenn: der erste Workshop vorbei ist und alle Teilnehmenden Feedback gegeben haben.
 farbe: braun
-aktiv: true
+status: aktiv
 reihenfolge: 2
 ---
 
@@ -61,7 +61,7 @@ ziel: Ich weiß, ob meine SaaS-Idee genug Leute anspricht, um sie zu bauen.
 warum: Damit ich nur dann Zeit hineinstecke, wenn es wirklich Bedarf gibt.
 geschafft_wenn: zehn Gespräche mit möglichen Kunden geführt sind.
 farbe: blau
-aktiv: true
+status: aktiv
 reihenfolge: 3
 ---
 

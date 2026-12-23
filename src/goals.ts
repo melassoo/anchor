@@ -19,6 +19,11 @@ export interface Goal {
 	/** Vault path of the note; identifies the goal. */
 	file: string;
 	kurzname: string;
+	ziel: string | null;
+	warum: string | null;
+	geschafftWenn: string | null;
+	/** Raw `gehoert_zu` text, usually a `[[link]]`. */
+	gehoertZu: string | null;
 	/** The colour from frontmatter, or null when missing or unknown. */
 	farbe: GoalColor | null;
 	aktiv: boolean;
@@ -64,8 +69,38 @@ function asRecord(value: unknown): Record<string, unknown> {
 		: {};
 }
 
+function readText(value: unknown): string | null {
+	return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
+}
+
+/** `status: aktiv` marks an active goal; the older `aktiv: true` still counts so existing notes keep working. */
+/** Property names count regardless of case (`Status` = `status`); an exactly lower-case name wins. */
+function lowerCaseKeys(record: Record<string, unknown>): Record<string, unknown> {
+	const result: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(record)) {
+		const lower = key.toLowerCase();
+		if (!(lower in result) || key === lower) result[lower] = value;
+	}
+	return result;
+}
+
+function isActiveStatus(value: unknown): boolean {
+	return hasWord(value, 'aktiv');
+}
+
+/** True when the value, or one entry of a list, is `word` in any case. */
+function hasWord(value: unknown, word: string): boolean {
+	const values = Array.isArray(value) ? value : [value];
+	return values.some((v) => typeof v === 'string' && v.trim().toLowerCase() === word);
+}
+
 function readColor(value: unknown): GoalColor | null {
-	return GOAL_COLORS.find((color) => color === value) ?? null;
+	return GOAL_COLORS.find((color) => hasWord(value, color)) ?? null;
+}
+
+function readNumber(value: unknown): number | null {
+	const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+	return typeof number === 'number' && Number.isFinite(number) ? number : null;
 }
 
 function splitLines(content: string): string[] {
@@ -118,9 +153,14 @@ function readSteps(note: NoteInput, kurzname: string): Step[] {
 	return steps;
 }
 
+/** A note marked as goal by `type: Ziel` (any case, also inside a list), wherever it lies in the vault. */
+export function isGoalType(frontmatter: unknown): boolean {
+	return hasWord(lowerCaseKeys(asRecord(frontmatter)).type, 'ziel');
+}
+
 /** Builds a goal from a note; frontmatter is untrusted and may be missing or mistyped. */
 export function parseGoal(note: NoteInput): Goal {
-	const fm = asRecord(note.frontmatter);
+	const fm = lowerCaseKeys(asRecord(note.frontmatter));
 	const kurzname =
 		typeof fm.kurzname === 'string' && fm.kurzname.trim() !== ''
 			? fm.kurzname.trim()
@@ -128,12 +168,13 @@ export function parseGoal(note: NoteInput): Goal {
 	return {
 		file: note.file,
 		kurzname,
+		ziel: readText(fm.ziel),
+		warum: readText(fm.warum),
+		geschafftWenn: readText(fm.geschafft_wenn),
+		gehoertZu: readText(fm.gehoert_zu),
 		farbe: readColor(fm.farbe),
-		aktiv: fm.aktiv === true,
-		reihenfolge:
-			typeof fm.reihenfolge === 'number' && Number.isFinite(fm.reihenfolge)
-				? fm.reihenfolge
-				: null,
+		aktiv: isActiveStatus(fm.status) || fm.aktiv === true || hasWord(fm.aktiv, 'true'),
+		reihenfolge: readNumber(fm.reihenfolge),
 		steps: readSteps(note, kurzname),
 	};
 }
@@ -170,6 +211,40 @@ export function nextStep(goal: Goal): Step | null {
 	const current = currentStep(goal);
 	if (!current) return null;
 	return goal.steps.find((step) => !step.done && step.line > current.line) ?? null;
+}
+
+export function doneSteps(goal: Goal): Step[] {
+	return goal.steps.filter((step) => step.done);
+}
+
+/** The open steps after the current one, at most `max`. */
+export function upcomingSteps(goal: Goal, max: number): Step[] {
+	const current = currentStep(goal);
+	if (!current) return [];
+	return goal.steps.filter((step) => !step.done && step.line > current.line).slice(0, max);
+}
+
+/** The colour a goal is shown in: the same as in the focus view when active, else its own or teal. */
+export function goalColor(goal: Goal, activeGoals: ShownGoal[]): GoalColor {
+	return activeGoals.find((shown) => shown.file === goal.file)?.color ?? goal.farbe ?? 'teal';
+}
+
+export interface NoteLink {
+	/** Link target as written, may include `#heading`. */
+	target: string;
+	text: string;
+}
+
+/** Reads `[[Note|Text]]`, `[[Note]]` or a bare note name, as Obsidian also writes frontmatter links. */
+export function parseNoteLink(value: string | null): NoteLink | null {
+	if (value === null) return null;
+	const trimmed = value.trim();
+	const inner = /^\[\[(.*)\]\]$/.exec(trimmed)?.[1] ?? trimmed;
+	const [rawTarget = '', ...alias] = inner.split('|');
+	const target = rawTarget.trim();
+	if (target === '') return null;
+	const text = alias.join('|').trim() || target.split('#')[0]!.trim() || target;
+	return { target, text };
 }
 
 /** The line with its checkbox set to done (`[x]`) or open (`[ ]`). */
