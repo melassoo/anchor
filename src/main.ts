@@ -1,6 +1,6 @@
 import { debounce, Notice, Plugin, TAbstractFile, WorkspaceLeaf } from 'obsidian';
 import { createExampleGoals } from './example-goals';
-import { isInFolder } from './goal-source';
+import { goalFiles, isGoalFile } from './goal-source';
 import { AnchorSettings, AnchorSettingTab, readSettings } from './settings';
 import { FocusView, VIEW_TYPE_FOCUS } from './views/focus-view';
 import { GoalView, VIEW_TYPE_GOAL } from './views/goal-view';
@@ -9,6 +9,8 @@ const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL];
 
 export default class AnchorPlugin extends Plugin {
 	settings!: AnchorSettings;
+	/** Goal notes at the last redraw, so a note that stops being a goal still triggers one. */
+	private goalPaths = new Set<string>();
 
 	/** Coalesces bursts of vault events, e.g. a sync touching several notes. */
 	private readonly scheduleRefresh = debounce(() => this.refreshViews(), 150, true);
@@ -46,7 +48,11 @@ export default class AnchorPlugin extends Plugin {
 	}
 
 	private watchGoalNotes() {
-		const touchesGoals = (path: string) => isInFolder(path, this.settings.zieleOrdner);
+		const touchesGoals = (path: string) => {
+			if (this.goalPaths.has(path)) return true;
+			const file = this.app.vault.getFileByPath(path);
+			return file !== null && isGoalFile(this.app, file, this.settings.zieleOrdner);
+		};
 		this.registerEvent(
 			this.app.metadataCache.on('changed', (file) => {
 				if (touchesGoals(file.path)) this.scheduleRefresh();
@@ -73,6 +79,7 @@ export default class AnchorPlugin extends Plugin {
 
 	/** Redraws every open Anchor view from the notes. */
 	refreshViews() {
+		this.goalPaths = new Set(goalFiles(this.app, this.settings.zieleOrdner).map((file) => file.path));
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FOCUS)) {
 			if (leaf.view instanceof FocusView) void leaf.view.refresh();
 		}

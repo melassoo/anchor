@@ -85,11 +85,22 @@ function lowerCaseKeys(record: Record<string, unknown>): Record<string, unknown>
 }
 
 function isActiveStatus(value: unknown): boolean {
-	return typeof value === 'string' && value.trim().toLowerCase() === 'aktiv';
+	return hasWord(value, 'aktiv');
+}
+
+/** True when the value, or one entry of a list, is `word` in any case. */
+function hasWord(value: unknown, word: string): boolean {
+	const values = Array.isArray(value) ? value : [value];
+	return values.some((v) => typeof v === 'string' && v.trim().toLowerCase() === word);
 }
 
 function readColor(value: unknown): GoalColor | null {
-	return GOAL_COLORS.find((color) => color === value) ?? null;
+	return GOAL_COLORS.find((color) => hasWord(value, color)) ?? null;
+}
+
+function readNumber(value: unknown): number | null {
+	const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+	return typeof number === 'number' && Number.isFinite(number) ? number : null;
 }
 
 function splitLines(content: string): string[] {
@@ -142,6 +153,11 @@ function readSteps(note: NoteInput, kurzname: string): Step[] {
 	return steps;
 }
 
+/** A note marked as goal by `type: Ziel` (any case, also inside a list), wherever it lies in the vault. */
+export function isGoalType(frontmatter: unknown): boolean {
+	return hasWord(lowerCaseKeys(asRecord(frontmatter)).type, 'ziel');
+}
+
 /** Builds a goal from a note; frontmatter is untrusted and may be missing or mistyped. */
 export function parseGoal(note: NoteInput): Goal {
 	const fm = lowerCaseKeys(asRecord(note.frontmatter));
@@ -157,11 +173,8 @@ export function parseGoal(note: NoteInput): Goal {
 		geschafftWenn: readText(fm.geschafft_wenn),
 		gehoertZu: readText(fm.gehoert_zu),
 		farbe: readColor(fm.farbe),
-		aktiv: isActiveStatus(fm.status) || fm.aktiv === true,
-		reihenfolge:
-			typeof fm.reihenfolge === 'number' && Number.isFinite(fm.reihenfolge)
-				? fm.reihenfolge
-				: null,
+		aktiv: isActiveStatus(fm.status) || fm.aktiv === true || hasWord(fm.aktiv, 'true'),
+		reihenfolge: readNumber(fm.reihenfolge),
 		steps: readSteps(note, kurzname),
 	};
 }

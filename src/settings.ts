@@ -1,4 +1,4 @@
-import { App, normalizePath, PluginSettingTab, Setting } from 'obsidian';
+import { AbstractInputSuggest, App, normalizePath, PluginSettingTab, Setting, TFolder } from 'obsidian';
 import type AnchorPlugin from './main';
 
 export interface AnchorSettings {
@@ -41,6 +41,21 @@ export function readSettings(stored: unknown): AnchorSettings {
 	};
 }
 
+/** Suggests the vault's folders while typing, so the folder can be picked instead of spelled out. */
+class FolderSuggest extends AbstractInputSuggest<TFolder> {
+	protected getSuggestions(query: string): TFolder[] {
+		const wanted = query.trim().toLowerCase();
+		return this.app.vault
+			.getAllFolders(false)
+			.filter((folder) => folder.path.toLowerCase().includes(wanted))
+			.sort((a, b) => a.path.localeCompare(b.path, 'de'));
+	}
+
+	renderSuggestion(folder: TFolder, el: HTMLElement): void {
+		el.setText(folder.path);
+	}
+}
+
 export class AnchorSettingTab extends PluginSettingTab {
 	plugin: AnchorPlugin;
 
@@ -55,17 +70,24 @@ export class AnchorSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName('Ziele-Ordner')
-			.setDesc('Jede Notiz in diesem Ordner ist ein Ziel.')
-			.addText((text) =>
-				text
+			.setDesc('Jede Notiz in diesem Ordner ist ein Ziel, ebenso jede Notiz mit type: Ziel. Beim Tippen erscheinen passende Ordner zur Auswahl.')
+			.addSearch((search) => {
+				const save = async (value: string) => {
+					this.plugin.settings.zieleOrdner = cleanFolder(value);
+					await this.plugin.saveSettings();
+					this.plugin.refreshViews();
+				};
+				search
 					.setPlaceholder(DEFAULT_SETTINGS.zieleOrdner)
 					.setValue(this.plugin.settings.zieleOrdner)
-					.onChange(async (value) => {
-						this.plugin.settings.zieleOrdner = cleanFolder(value);
-						await this.plugin.saveSettings();
-						this.plugin.refreshViews();
-					}),
-			);
+					.onChange((value) => void save(value));
+				const suggest = new FolderSuggest(this.app, search.inputEl);
+				suggest.onSelect((folder) => {
+					search.setValue(folder.path);
+					void save(folder.path);
+					suggest.close();
+				});
+			});
 
 		new Setting(containerEl)
 			.setName('„Schon geschafft“ am PC offen')
