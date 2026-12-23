@@ -36,6 +36,8 @@
 .workspace-leaf-content .view-content.anchor-content {
 	padding: 0;
 	overflow: auto;
+	/* Nothing may be wider than the view, so it never swipes sideways on the phone. */
+	overflow-x: hidden;
 }
 
 .anchor-color-teal {
@@ -825,7 +827,7 @@
 }
 
 .anchor-overview.is-narrow .anchor-tiles {
-	grid-template-columns: 1fr;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
 }
 
@@ -986,7 +988,7 @@
 	padding: 0;
 	list-style: none;
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
 	gap: 20px;
 }
 
@@ -1379,4 +1381,11 @@
 	.anchor-review .anchor-review-no {
 		min-height: 48px;
 	}
+}
+
+/* Obsidian keeps button text on one line; Anchor's buttons wrap and never grow past their space. */
+.anchor-content button {
+	white-space: normal;
+	min-width: 0;
+	max-width: 100%;
 }
