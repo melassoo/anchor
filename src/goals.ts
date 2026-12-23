@@ -202,6 +202,12 @@ export function selectActiveGoals(goals: Goal[]): ShownGoal[] {
 	});
 }
 
+/** Every goal not among the shown ones (not active, or active beyond three), in the same order. */
+export function otherGoals(goals: Goal[], shown: ShownGoal[]): Goal[] {
+	const shownFiles = new Set(shown.map((goal) => goal.file));
+	return goals.filter((goal) => !shownFiles.has(goal.file)).sort(compareGoals);
+}
+
 export function currentStep(goal: Goal): Step | null {
 	return goal.steps.find((step) => !step.done) ?? null;
 }
@@ -211,6 +217,12 @@ export function nextStep(goal: Goal): Step | null {
 	const current = currentStep(goal);
 	if (!current) return null;
 	return goal.steps.find((step) => !step.done && step.line > current.line) ?? null;
+}
+
+/** Share of steps done, 0 to 1; 0 without steps. Drawn as a bar only, never shown as a number. */
+export function progress(goal: Goal): number {
+	if (goal.steps.length === 0) return 0;
+	return doneSteps(goal).length / goal.steps.length;
 }
 
 export function doneSteps(goal: Goal): Step[] {

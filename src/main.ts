@@ -2,10 +2,12 @@ import { debounce, Notice, Plugin, TAbstractFile, WorkspaceLeaf } from 'obsidian
 import { createExampleGoals } from './example-goals';
 import { goalFiles, isGoalFile } from './goal-source';
 import { AnchorSettings, AnchorSettingTab, readSettings } from './settings';
-import { FocusView, VIEW_TYPE_FOCUS } from './views/focus-view';
-import { GoalView, VIEW_TYPE_GOAL } from './views/goal-view';
+import { FocusView } from './views/focus-view';
+import { GoalView } from './views/goal-view';
+import { OverviewView } from './views/overview-view';
+import { VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL, VIEW_TYPE_OVERVIEW } from './views/view-types';
 
-const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL];
+const ANCHOR_VIEW_TYPES = [VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL, VIEW_TYPE_OVERVIEW];
 
 export default class AnchorPlugin extends Plugin {
 	settings!: AnchorSettings;
@@ -20,6 +22,7 @@ export default class AnchorPlugin extends Plugin {
 
 		this.registerView(VIEW_TYPE_FOCUS, (leaf) => new FocusView(leaf, this));
 		this.registerView(VIEW_TYPE_GOAL, (leaf) => new GoalView(leaf, this));
+		this.registerView(VIEW_TYPE_OVERVIEW, (leaf) => new OverviewView(leaf, this));
 
 		this.addRibbonIcon('target', 'Anchor öffnen', () => {
 			void this.openView(VIEW_TYPE_FOCUS);
@@ -30,7 +33,13 @@ export default class AnchorPlugin extends Plugin {
 			callback: () => void this.openView(VIEW_TYPE_FOCUS),
 		});
 
-		// Until the overview exists, this is the way to a goal page: the goal last chosen.
+		this.addCommand({
+			id: 'open-overview',
+			name: 'Übersicht öffnen',
+			callback: () => void this.openView(VIEW_TYPE_OVERVIEW),
+		});
+
+		// Opens the goal page of the goal last chosen, without the way through the overview.
 		this.addCommand({
 			id: 'open-goal-page',
 			name: 'Ziel-Seite öffnen',
@@ -85,6 +94,9 @@ export default class AnchorPlugin extends Plugin {
 		}
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_GOAL)) {
 			if (leaf.view instanceof GoalView) void leaf.view.refresh();
+		}
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_OVERVIEW)) {
+			if (leaf.view instanceof OverviewView) void leaf.view.refresh();
 		}
 	}
 
