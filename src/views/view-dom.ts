@@ -1,4 +1,5 @@
-import { setIcon } from 'obsidian';
+import { App, setIcon } from 'obsidian';
+import type { WorkLink } from '../goals';
 
 /**
  * On phones Obsidian's navigation bar floats over the bottom of the view, and its
@@ -51,5 +52,26 @@ export function renderWorkNowButton(parent: HTMLElement, onClick: () => void): H
 	button.createSpan({ text: 'Jetzt arbeiten' });
 	setIcon(button.createSpan({ cls: 'anchor-work-now-icon', attr: { 'aria-hidden': 'true' } }), 'arrow-right');
 	button.addEventListener('click', onClick);
+	return button;
+}
+
+/** Opens where a step is worked on: an address in its app or browser, a note in a new tab beside Anchor. */
+export function openWorkLink(app: App, link: WorkLink, sourcePath: string): void {
+	if (link.kind === 'note') {
+		void app.workspace.openLinkText(link.target, sourcePath, 'tab');
+		return;
+	}
+	window.open(link.url);
+}
+
+/** The "Öffnen" button that leads straight to a step's chat, document or note. */
+export function renderOpenButton(parent: HTMLElement, app: App, link: WorkLink, sourcePath: string): HTMLElement {
+	const button = parent.createEl('button', {
+		cls: 'anchor-open',
+		attr: { 'aria-label': `Öffnen: ${link.label}`, 'data-anchor-key': 'open' },
+	});
+	button.createSpan({ text: 'Öffnen' });
+	setIcon(button.createSpan({ cls: 'anchor-open-icon', attr: { 'aria-hidden': 'true' } }), 'arrow-up-right');
+	button.addEventListener('click', () => openWorkLink(app, link, sourcePath));
 	return button;
 }

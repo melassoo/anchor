@@ -1,8 +1,56 @@
-# Current Feature
+# Feature: Link-Knopf
 
-> **Generated file.** Holds the one feature or fix being built in this checkout. Run
-> `/feature <number-or-name>` to spec a build-plan feature, or `/fix "<bug>"` for
-> an ad-hoc fix. Build one thing at a time in this checkout; `/complete` archives
-> it under `blueprint/history/` and resets this file.
+**From build-plan:** feature 7
+**Build attempt:** 1
+**Status:** verified
+**Branch:** `feature/link-knopf`
 
-_Nothing in progress. Run `/feature` or `/fix` to start._
+## Goal
+
+Hat der aktuelle Schritt oder sein Ziel einen Link, bringt ein Knopf „Öffnen“
+den Nutzer mit einem Tipp in den Chat, das Dokument oder die Notiz, wo an dem
+Schritt gearbeitet wird, ohne zu suchen.
+
+## Requirements
+
+Aus `blueprint/context/decisions.md`, wörtlich:
+
+- [7] Ein Schritt kann einen Link haben, im Schritt selbst oder eingerückt darunter; ein Ziel kann eine Property `link` als festen Arbeitsort haben. Hat der aktuelle Schritt einen Link, zeigt die Fokusansicht neben „Erledigt“ einen Knopf „Öffnen →“, sonst mit dem Link des Ziels: „Ich öffne das Ziel … und ich kann von dort aus schon direkt an dem Projekt … weiterarbeiten, oder ein Link bringt mich sofort dahin“. Angenommener Vorschlag („ja“). Ein Chat wird nicht in Anchor eingebaut.
+
+Aus `blueprint/project-plan.md`: Knöpfe mindestens 44 px hoch, Tastatur und
+sichtbarer Fokusrahmen; eingerückte Unterpunkte bleiben in der Fokusansicht
+verborgen; kein Netzwerk durch Anchor selbst (ein Link öffnet sich im Browser
+oder in seiner App).
+
+## In scope
+
+- `Step.link` und `Goal.link` in `src/goals.ts`. Erkannt werden `[Text](Adresse)`,
+  `[[Notiz|Text]]` und bloße `schema://`-Adressen; der erste Link der
+  Schrittzeile, sonst der erste in den Zeilen darunter, die tiefer eingerückt sind
+  (gleiche Zitat-Ebene, Leerzeilen übersprungen). Property `link` (beliebige
+  Schreibweise) als Adresse, `[[Notiz]]`, Notizname oder Liste (erster Eintrag).
+- `javascript:`, `data:` und `vbscript:` werden nie geöffnet.
+- Schritttext ohne Link-Syntax: `[Chat](…)` am Ende und bloße Adressen fallen
+  weg, ein Link mitten im Satz zeigt seinen Text, `[[Notiz]]` ihren Namen.
+- Knopf „Öffnen“ in der Fokusansicht neben „Erledigt“ (am Handy darüber) und auf
+  der Ziel-Seite in der Karte „Gerade dran“ nach „Jetzt arbeiten“. Adressen öffnen
+  über `window.open`, Notizen in einem neuen Tab neben Anchor. `aria-label`
+  „Öffnen: <Linktext oder Host>“.
+
+## Out of scope
+
+- Kein eingebauter Chat, keine Link-Vorschau, kein Abruf von Seiten.
+- Links eingeben gehört zu Feature 9.
+
+## Build steps
+
+- [x] 1. Link erkennen und Schritttext bereinigen in `src/goals.ts`. Done when:
+  tsc grün; Skript prüft Markdown-, Wiki- und bloße Links, gesperrte Schemata,
+  eingerückte Zeilen, Zitat-Ebenen, Property als Text, Liste und falscher Typ.
+- [x] 2. Knopf in Fokusansicht und Ziel-Seite über `renderOpenButton` in
+  `view-dom.ts`, Stil in `styles.css`. Done when: Build und Lint ohne Fehler; in
+  nachgebauten Ansichten bei 360 px, quer und PC sichtbar, mindestens 48 px hoch,
+  nichts zu breit, Klick öffnet den Link des Schritts bzw. des Ziels; ohne Link
+  kein Knopf.
+- [x] 3. Version 0.7.0 in `manifest.json`, `package.json`, `package-lock.json`,
+  `versions.json`.

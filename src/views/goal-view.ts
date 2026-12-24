@@ -12,8 +12,16 @@ import {
 	selectActiveGoals,
 	ShownGoal,
 	upcomingSteps,
+	workLink,
 } from '../goals';
-import { findByKey, focusedKey, renderOverviewLink, renderWorkNowButton, updateBottomInset } from './view-dom';
+import {
+	findByKey,
+	focusedKey,
+	renderOpenButton,
+	renderOverviewLink,
+	renderWorkNowButton,
+	updateBottomInset,
+} from './view-dom';
 import { VIEW_TYPE_FOCUS, VIEW_TYPE_GOAL, VIEW_TYPE_OVERVIEW } from './view-types';
 
 /** Below this width the page uses the phone layout, also in a narrow desktop tab. */
@@ -218,23 +226,29 @@ export class GoalView extends ItemView {
 		const card = parent.createDiv({ cls: 'anchor-now' });
 		card.createSpan({ cls: 'anchor-label', text: 'Gerade dran' });
 		const step = currentStep(goal);
+		const link = workLink(goal, step);
 		if (!step) {
 			const text = goal.steps.length > 0 ? `„${goal.kurzname}“ ist erledigt.` : 'Noch keine Schritte';
 			card.createDiv({ cls: 'anchor-now-step', text });
 			if (goal.steps.length === 0) this.renderNoteLink(card, goal);
+			if (link) renderOpenButton(card.createDiv({ cls: 'anchor-now-actions' }), this.app, link, goal.file);
 			return;
 		}
 		card.createDiv({ cls: 'anchor-now-step', text: step.text });
 		const path = step.path.slice(1);
 		if (path.length > 0) card.createDiv({ cls: 'anchor-now-path', text: path.join(' › ') });
-		if (!this.isActive) return;
-		const button = card.createEl('button', {
-			cls: 'anchor-work',
-			attr: { 'data-anchor-key': 'work' },
-		});
-		button.createSpan({ text: 'Jetzt arbeiten' });
-		setIcon(button.createSpan({ cls: 'anchor-work-icon' }), 'arrow-right');
-		button.addEventListener('click', () => void this.startWork(goal));
+		if (!this.isActive && !link) return;
+		const actions = card.createDiv({ cls: 'anchor-now-actions' });
+		if (this.isActive) {
+			const button = actions.createEl('button', {
+				cls: 'anchor-work',
+				attr: { 'data-anchor-key': 'work' },
+			});
+			button.createSpan({ text: 'Jetzt arbeiten' });
+			setIcon(button.createSpan({ cls: 'anchor-work-icon' }), 'arrow-right');
+			button.addEventListener('click', () => void this.startWork(goal));
+		}
+		if (link) renderOpenButton(actions, this.app, link, goal.file);
 	}
 
 	private renderNoteLink(parent: HTMLElement, goal: Goal): void {

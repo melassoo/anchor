@@ -4,8 +4,16 @@ export const GOAL_COLORS: GoalColor[] = ['teal', 'braun', 'blau'];
 
 export const MAX_ACTIVE_GOALS = 3;
 
+/** Where a step or goal is worked on: a web or app address, or another note. */
+export type WorkLink =
+	| { kind: 'url'; url: string; label: string }
+	| { kind: 'note'; target: string; label: string };
+
 export interface Step {
+	/** The step as shown, with link syntax reduced to its text. */
 	text: string;
+	/** The first link in the step line or in the lines indented under it. */
+	link: WorkLink | null;
 	done: boolean;
 	/** Kurzname, then the headings above the step. */
 	path: string[];
@@ -28,6 +36,8 @@ export interface Goal {
 	farbe: GoalColor | null;
 	aktiv: boolean;
 	reihenfolge: number | null;
+	/** The goal's fixed place of work from the `link` property. */
+	link: WorkLink | null;
 	steps: Step[];
 }
 
@@ -142,8 +152,11 @@ function readSteps(note: NoteInput, kurzname: string): Step[] {
 		if (lineText === undefined) continue;
 		const match = CHECKBOX_LINE.exec(lineText);
 		if (!match) continue;
+		const raw = (match[2] ?? '').trim();
+		const link = findLink(raw) ?? findLinkBelow(lines, item.line);
 		steps.push({
-			text: (match[2] ?? '').trim(),
+			text: cleanStepText(raw),
+			link,
 			done: match[1] !== ' ',
 			path: [kurzname, ...headingPathAt(headings, item.line)],
 			line: item.line,
@@ -175,6 +188,7 @@ export function parseGoal(note: NoteInput): Goal {
 		farbe: readColor(fm.farbe),
 		aktiv: isActiveStatus(fm.status) || fm.aktiv === true || hasWord(fm.aktiv, 'true'),
 		reihenfolge: readNumber(fm.reihenfolge),
+		link: readGoalLink(fm.link),
 		steps: readSteps(note, kurzname),
 	};
 }
@@ -313,4 +327,119 @@ export function workGoal(active: ShownGoal[], last: string | null): ShownGoal | 
 		if (currentStep(goal) !== null) return goal;
 	}
 	return active[start]!;
+}
+
+/** `[text](target)`, `[[note|text]]` and bare `scheme://` addresses, in that order of syntax. */
+const MARKDOWN_LINK = /!?\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+const WIKI_LINK = /!?\[\[([^\]]+)\]\]/g;
+const BARE_URL = /\b[a-z][a-z0-9+.-]*:\/\/[^\s<>]+/gi;
+const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+/** Never opened, even when a note holds them: they run code instead of going somewhere. */
+const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'vbscript']);
+
+function trimUrl(url: string): string {
+	return url.replace(/[.,;:!?'"’”)\]]+$/, '');
+}
+
+function urlLabel(url: string): string {
+	const host = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(url)?.[1];
+	return host ? host.replace(/^www\./, '') : 'Link';
+}
+
+function urlLink(url: string, label: string | null): WorkLink | null {
+	const scheme = SCHEME.exec(url)?.[1]?.toLowerCase();
+	if (scheme === undefined || BLOCKED_SCHEMES.has(scheme)) return null;
+	return { kind: 'url', url, label: label ?? urlLabel(url) };
+}
+
+function noteLink(value: string): WorkLink | null {
+	const parsed = parseNoteLink(value);
+	return parsed ? { kind: 'note', target: parsed.target, label: parsed.text } : null;
+}
+
+/** A markdown link target: an address with a scheme, else a note path. */
+function targetLink(target: string, text: string): WorkLink | null {
+	const label = text.trim() || null;
+	if (SCHEME.test(target)) return urlLink(target, label);
+	let decoded = target;
+	try {
+		decoded = decodeURI(target);
+	} catch {
+		// A broken %-escape stays as written; the note name is still worth trying.
+	}
+	const parsed = noteLink(decoded.replace(/\.md(?=#|$)/i, ''));
+	return parsed && label ? { ...parsed, label } : parsed;
+}
+
+/** The first link written in a piece of text, whatever its syntax. */
+export function findLink(text: string): WorkLink | null {
+	const found: { index: number; end: number; link: WorkLink | null }[] = [];
+	for (const m of text.matchAll(MARKDOWN_LINK)) {
+		found.push({ index: m.index, end: m.index + m[0].length, link: targetLink(m[2]!, m[1]!) });
+	}
+	for (const m of text.matchAll(WIKI_LINK)) found.push({ index: m.index, end: m.index + m[0].length, link: noteLink(m[1]!) });
+	for (const m of text.matchAll(BARE_URL)) {
+		const inside = found.some((f) => f.index <= m.index && m.index < f.end);
+		if (!inside) found.push({ index: m.index, end: m.index + m[0].length, link: urlLink(trimUrl(m[0]), null) });
+	}
+	found.sort((a, b) => a.index - b.index);
+	return found.find((f) => f.link !== null)?.link ?? null;
+}
+
+/** Quote or callout depth (`>` markers, each with its one space) and the indentation after it, tabs as four. */
+function indentOf(line: string): { depth: number; indent: number } {
+	const quote = /^(?:[ \t]*> ?)*/.exec(line)?.[0] ?? '';
+	const depth = (quote.match(/>/g) ?? []).length;
+	const space = /^[ \t]*/.exec(line.slice(quote.length))?.[0] ?? '';
+	return { depth, indent: space.replace(/\t/g, '    ').length };
+}
+
+/** The first link in the lines indented under a step, which Anchor keeps hidden otherwise. */
+function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
+	const step = indentOf(lines[stepLine] ?? '');
+	for (let i = stepLine + 1; i < lines.length; i++) {
+		const line = lines[i]!;
+		if (line.replace(/^(?:[ \t]*>)+/, '').trim() === '') continue;
+		const here = indentOf(line);
+		if (here.depth !== step.depth || here.indent <= step.indent) break;
+		const link = findLink(line);
+		if (link) return link;
+	}
+	return null;
+}
+
+/** A `[label](address)` at the very end of a step, which is where its place of work, not part of its words. */
+const TRAILING_MARKDOWN_LINK = /\s*[-–—:|]?\s*!?\[[^\]]*\]\([^)]*\)\s*$/;
+
+/**
+ * The step's words without link syntax: a `[Chat](…)` at the end and a bare address are left out,
+ * one inside the sentence shows its label, a `[[note]]` its name.
+ */
+export function cleanStepText(raw: string): string {
+	let words = raw;
+	for (let rest = words.replace(TRAILING_MARKDOWN_LINK, ''); rest !== words && rest.trim() !== ''; ) {
+		words = rest;
+		rest = words.replace(TRAILING_MARKDOWN_LINK, '');
+	}
+	const text = words
+		.replace(MARKDOWN_LINK, (_, label: string) => label)
+		.replace(WIKI_LINK, (_, inner: string) => noteLink(inner)?.label ?? inner)
+		.replace(BARE_URL, '')
+		.replace(/\s+/g, ' ')
+		.replace(/\s*[-–—:|]\s*$/, '')
+		.trim();
+	return text !== '' ? text : findLink(raw)?.label ?? raw;
+}
+
+/** The `link` property: an address, a `[[note]]` or a note name; a list counts with its first entry. */
+function readGoalLink(value: unknown): WorkLink | null {
+	const first = Array.isArray(value) ? (value as unknown[]).find((v) => readText(v) !== null) : value;
+	const text = readText(first);
+	if (text === null) return null;
+	return findLink(text) ?? (SCHEME.test(text) ? null : noteLink(text));
+}
+
+/** Where "Öffnen" leads for a step: its own link, else the goal's. */
+export function workLink(goal: Goal, step: Step | null): WorkLink | null {
+	return step?.link ?? goal.link;
 }

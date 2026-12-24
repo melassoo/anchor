@@ -1439,3 +1439,99 @@
 	width: 18px;
 	height: 18px;
 }
+
+/* "Öffnen": straight to the chat, document or note a step is worked on. */
+.anchor-actions {
+	grid-area: done;
+	justify-self: start;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px;
+	margin-top: 40px;
+}
+
+.anchor-focus .anchor-actions .anchor-done {
+	margin-top: 0;
+}
+
+.anchor-focus .anchor-open {
+	height: 64px;
+	padding: 0 32px;
+	border: 2px solid var(--anchor-on-color);
+	border-radius: 32px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	font-size: 18px;
+	background: transparent;
+	color: var(--anchor-on-color);
+}
+
+.anchor-focus .anchor-open:hover {
+	background: rgba(255, 255, 255, 0.12);
+}
+
+.anchor-open-icon {
+	display: inline-flex;
+}
+
+.anchor-open-icon svg {
+	width: 20px;
+	height: 20px;
+	stroke-width: 2.4;
+}
+
+@container (max-width: 600px) {
+	.anchor-actions {
+		justify-self: stretch;
+		flex-direction: column-reverse;
+		align-items: stretch;
+		gap: 12px;
+		margin-top: 20px;
+	}
+
+	.anchor-focus .anchor-open {
+		height: 56px;
+		font-size: 17px;
+	}
+}
+
+.anchor-now-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	max-width: 100%;
+}
+
+.anchor-goal-page .anchor-open {
+	all: unset;
+	box-sizing: border-box;
+	cursor: pointer;
+	height: 52px;
+	padding: 0 22px;
+	border: 2px solid var(--anchor-goal);
+	border-radius: 26px;
+	color: var(--anchor-goal);
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-family: var(--anchor-font-text);
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.anchor-goal-page .anchor-open:hover {
+	background: var(--anchor-goal-light, #f2f2f2);
+}
+
+.anchor-goal-page .anchor-open:focus-visible {
+	outline: 2px solid var(--anchor-goal);
+	outline-offset: 3px;
+}
+
+.anchor-goal-page.is-narrow .anchor-open {
+	height: 48px;
+	border-radius: 24px;
+}
