@@ -62,3 +62,8 @@ oder in seiner App).
   `<…>` und einer Ebene `(…)`; „Öffnen“ steht vor „Erledigt“, am PC links, am
   Handy darüber, gleiche Tab-Reihenfolge; Version 0.7.2. Done when: Skriptfälle,
   Tab-Reihenfolge im Browser, Build und Lint ohne Fehler.
+- [x] 6. Reparatur F-05 und F-06 aus der zweiten unabhängigen Prüfung: kein
+  langsames Muster bei langen Leerzeichenfolgen; `….md#Teil` und Ordnerpfade wie
+  `01.Projekte/Plan` bleiben Notizen, eine Adresse ohne Schema öffnet zuerst eine
+  gleichnamige Notiz; Version 0.7.3. Done when: Skriptfälle mit Zeitgrenze,
+  Browserprüfung, Build und Lint ohne Fehler.

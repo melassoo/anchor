@@ -6,7 +6,8 @@ export const MAX_ACTIVE_GOALS = 3;
 
 /** Where a step or goal is worked on: a web or app address, or another note. */
 export type WorkLink =
-	| { kind: 'url'; url: string; label: string }
+	/** `note`: the text as written when it had no scheme; opened as a note first when one has that name. */
+	| { kind: 'url'; url: string; label: string; note?: string }
 	| { kind: 'note'; target: string; label: string };
 
 export interface Step {
@@ -332,9 +333,11 @@ export function workGoal(active: ShownGoal[], last: string | null): ShownGoal | 
 /** `[text](target)`, `[[note|text]]` and bare `scheme://` addresses, in that order of syntax. */
 /** A markdown link target: `<with spaces>`, or an address that may hold one level of `(…)`. */
 const LINK_TARGET = String.raw`(?:<([^>]+)>|((?:[^()\s]|\([^()\s]*\))+))`;
-const MARKDOWN_LINK = new RegExp(String.raw`!?\[([^\]]*)\]\(\s*${LINK_TARGET}(?:\s+"[^"]*")?\s*\)`, 'g');
+/** Optional `"title"`, then `)`; the space runs never overlap, so a long run cannot make matching slow. */
+const LINK_END = String.raw`[ \t]*(?:"[^"]*"[ \t]*)?\)`;
+const MARKDOWN_LINK = new RegExp(String.raw`!?\[([^\]]*)\]\([ \t]*${LINK_TARGET}${LINK_END}`, 'g');
 const WIKI_LINK = /!?\[\[([^\]]+)\]\]/g;
-const BARE_URL = /\b[a-z][a-z0-9+.-]*:\/\/[^\s<>]+/gi;
+const BARE_URL = /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s<>]+/gi;
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 /** Never opened, even when a note holds them: they run code instead of going somewhere. */
 const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'vbscript']);
@@ -344,7 +347,7 @@ const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'vbscript']);
  * A bare `Buch.Kapitel` stays a note name.
  */
 const SCHEMELESS_ADDRESS =
-	/^(?:www\.[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}(?:[/?#]\S*)?|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}[/?#]\S*)$/i;
+	/^(?:[wW]{3}\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,24}(?:[/?#]\S*)?|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,24}[/?#]\S*)$/;
 
 /** Drops sentence punctuation after an address, and a `)` only when it closes no `(` of the address. */
 function trimUrl(url: string): string {
@@ -358,9 +361,12 @@ function trimUrl(url: string): string {
 	}
 }
 
-/** Text without a scheme that looks like a web address, read as `https://` instead of as a note name. */
+/**
+ * Text without a scheme that looks like a web address, read as `https://`. `Plan.md`, `Plan.md#Teil`
+ * and folder paths with a capital after the last dot (`01.Projekte/Plan`) stay note names.
+ */
 function schemelessUrl(text: string): string | null {
-	if (/\.md$/i.test(text) || !SCHEMELESS_ADDRESS.test(text)) return null;
+	if (/\.md(?:[#?|]|$)/i.test(text) || !SCHEMELESS_ADDRESS.test(text)) return null;
 	return `https://${text}`;
 }
 
@@ -375,6 +381,11 @@ function urlLink(url: string, label: string | null): WorkLink | null {
 	return { kind: 'url', url, label: label ?? urlLabel(url) };
 }
 
+/** Keeps the original text of a scheme-less address, so a note of that name still wins when opening. */
+function withNote(link: WorkLink | null, text: string): WorkLink | null {
+	return link?.kind === 'url' ? { ...link, note: text } : link;
+}
+
 function noteLink(value: string): WorkLink | null {
 	const parsed = parseNoteLink(value);
 	return parsed ? { kind: 'note', target: parsed.target, label: parsed.text } : null;
@@ -385,7 +396,7 @@ function targetLink(target: string, text: string): WorkLink | null {
 	const label = text.trim() || null;
 	if (SCHEME.test(target)) return urlLink(target, label);
 	const address = schemelessUrl(target);
-	if (address !== null) return urlLink(address, label);
+	if (address !== null) return withNote(urlLink(address, label), target);
 	let decoded = target;
 	try {
 		decoded = decodeURI(target);
@@ -434,9 +445,17 @@ function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
 }
 
 /** A `[label](address)` at the very end of a step, which is where its place of work, not part of its words. */
-const TRAILING_MARKDOWN_LINK = new RegExp(
-	String.raw`\s*[-–—:|]?\s*!?\[[^\]]*\]\(\s*${LINK_TARGET}(?:\s+"[^"]*")?\s*\)\s*$`,
-);
+const TRAILING_MARKDOWN_LINK = new RegExp(String.raw`!?\[[^\]]*\]\([ \t]*${LINK_TARGET}${LINK_END}$`);
+
+/** Characters left between the words and a link that was cut off. */
+const SEPARATORS = new Set([' ', '\t', '-', '–', '—', ':', '|']);
+
+/** Cuts trailing separators with a plain loop; a regex with `\s*…$` would be slow on long space runs. */
+function trimSeparators(text: string): string {
+	let end = text.length;
+	while (end > 0 && SEPARATORS.has(text[end - 1]!)) end--;
+	return text.slice(0, end);
+}
 
 /**
  * The step's words without link syntax: a `[Chat](…)` at the end and a bare address are left out,
@@ -444,18 +463,20 @@ const TRAILING_MARKDOWN_LINK = new RegExp(
  */
 export function cleanStepText(raw: string): string {
 	let words = raw;
-	for (let rest = words.replace(TRAILING_MARKDOWN_LINK, ''); rest !== words && rest.trim() !== ''; ) {
+	for (;;) {
+		const trimmed = words.trimEnd();
+		if (!trimmed.endsWith(')')) break;
+		const rest = trimSeparators(trimmed.replace(TRAILING_MARKDOWN_LINK, ''));
+		if (rest === trimmed.trimEnd() || rest.trim() === '') break;
 		words = rest;
-		rest = words.replace(TRAILING_MARKDOWN_LINK, '');
 	}
 	const text = words
 		.replace(MARKDOWN_LINK, (_, label: string) => label)
 		.replace(WIKI_LINK, (_, inner: string) => noteLink(inner)?.label ?? inner)
 		.replace(BARE_URL, '')
-		.replace(/\s+/g, ' ')
-		.replace(/\s*[-–—:|]\s*$/, '')
-		.trim();
-	return text !== '' ? text : findLink(raw)?.label ?? raw;
+		.replace(/\s+/g, ' ');
+	const shown = trimSeparators(text).trim();
+	return shown !== '' ? shown : findLink(raw)?.label ?? raw;
 }
 
 /** The `link` property: an address, a `[[note]]` or a note name; a list counts with its first entry. */
@@ -467,7 +488,7 @@ function readGoalLink(value: unknown): WorkLink | null {
 	if (found) return found;
 	if (SCHEME.test(text)) return null;
 	const address = schemelessUrl(text);
-	return address !== null ? urlLink(address, null) : noteLink(text);
+	return address !== null ? withNote(urlLink(address, null), text) : noteLink(text);
 }
 
 /** Where "Öffnen" leads for a step: its own link, else the goal's. */

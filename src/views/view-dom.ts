@@ -66,6 +66,12 @@ export function openWorkLink(app: App, link: WorkLink, sourcePath: string): void
 		void app.workspace.openLinkText(link.target, sourcePath, 'tab');
 		return;
 	}
+	// Written without a scheme: a note of that name wins over the guessed web address.
+	const asNote = link.note;
+	if (asNote !== undefined && app.metadataCache.getFirstLinkpathDest(getLinkpath(asNote), sourcePath)) {
+		void app.workspace.openLinkText(asNote, sourcePath, 'tab');
+		return;
+	}
 	window.open(link.url);
 }
 
