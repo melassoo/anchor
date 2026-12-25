@@ -337,8 +337,29 @@ const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 /** Never opened, even when a note holds them: they run code instead of going somewhere. */
 const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'vbscript']);
 
+/**
+ * An address copied without its scheme: `www.…`, or a host with a path like `claude.ai/code/abc`.
+ * A bare `Buch.Kapitel` stays a note name.
+ */
+const SCHEMELESS_ADDRESS =
+	/^(?:www\.[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}(?:[/?#]\S*)?|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}[/?#]\S*)$/i;
+
+/** Drops sentence punctuation after an address, and a `)` only when it closes no `(` of the address. */
 function trimUrl(url: string): string {
-	return url.replace(/[.,;:!?'"’”)\]]+$/, '');
+	let trimmed = url;
+	for (;;) {
+		const next = trimmed.replace(/[.,;:!?'"’”\]]+$/, '');
+		const opens = (next.match(/\(/g) ?? []).length;
+		const closes = (next.match(/\)/g) ?? []).length;
+		trimmed = next.endsWith(')') && closes > opens ? next.slice(0, -1) : next;
+		if (trimmed === next) return trimmed;
+	}
+}
+
+/** Text without a scheme that looks like a web address, read as `https://` instead of as a note name. */
+function schemelessUrl(text: string): string | null {
+	if (/\.md$/i.test(text) || !SCHEMELESS_ADDRESS.test(text)) return null;
+	return `https://${text}`;
 }
 
 function urlLabel(url: string): string {
@@ -361,6 +382,8 @@ function noteLink(value: string): WorkLink | null {
 function targetLink(target: string, text: string): WorkLink | null {
 	const label = text.trim() || null;
 	if (SCHEME.test(target)) return urlLink(target, label);
+	const address = schemelessUrl(target);
+	if (address !== null) return urlLink(address, label);
 	let decoded = target;
 	try {
 		decoded = decodeURI(target);
@@ -436,7 +459,11 @@ function readGoalLink(value: unknown): WorkLink | null {
 	const first = Array.isArray(value) ? (value as unknown[]).find((v) => readText(v) !== null) : value;
 	const text = readText(first);
 	if (text === null) return null;
-	return findLink(text) ?? (SCHEME.test(text) ? null : noteLink(text));
+	const found = findLink(text);
+	if (found) return found;
+	if (SCHEME.test(text)) return null;
+	const address = schemelessUrl(text);
+	return address !== null ? urlLink(address, null) : noteLink(text);
 }
 
 /** Where "Öffnen" leads for a step: its own link, else the goal's. */

@@ -1,4 +1,4 @@
-import { App, setIcon } from 'obsidian';
+import { App, getLinkpath, Notice, setIcon } from 'obsidian';
 import type { WorkLink } from '../goals';
 
 /**
@@ -58,6 +58,11 @@ export function renderWorkNowButton(parent: HTMLElement, onClick: () => void): H
 /** Opens where a step is worked on: an address in its app or browser, a note in a new tab beside Anchor. */
 export function openWorkLink(app: App, link: WorkLink, sourcePath: string): void {
 	if (link.kind === 'note') {
+		// Obsidian creates a note for a link it cannot resolve; Anchor never writes notes that way.
+		if (!app.metadataCache.getFirstLinkpathDest(getLinkpath(link.target), sourcePath)) {
+			new Notice(`„${link.label}“ wurde nicht gefunden.`);
+			return;
+		}
 		void app.workspace.openLinkText(link.target, sourcePath, 'tab');
 		return;
 	}

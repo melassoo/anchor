@@ -54,3 +54,7 @@ oder in seiner App).
   kein Knopf.
 - [x] 3. Version 0.7.0 in `manifest.json`, `package.json`, `package-lock.json`,
   `versions.json`.
+- [x] 4. Reparatur F-01 und F-02 aus /audit current: unauflösbare Notiz-Links legen
+  keine Notiz an, Adressen ohne Schema (`www.…`, `host/pfad`) gelten als
+  `https://`, `)` am Adressende nur ohne passende `(` abschneiden; Version
+  0.7.1. Done when: Skriptfälle und Browserprüfung grün, Build und Lint ohne Fehler.
