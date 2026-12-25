@@ -330,7 +330,9 @@ export function workGoal(active: ShownGoal[], last: string | null): ShownGoal | 
 }
 
 /** `[text](target)`, `[[note|text]]` and bare `scheme://` addresses, in that order of syntax. */
-const MARKDOWN_LINK = /!?\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g;
+/** A markdown link target: `<with spaces>`, or an address that may hold one level of `(…)`. */
+const LINK_TARGET = String.raw`(?:<([^>]+)>|((?:[^()\s]|\([^()\s]*\))+))`;
+const MARKDOWN_LINK = new RegExp(String.raw`!?\[([^\]]*)\]\(\s*${LINK_TARGET}(?:\s+"[^"]*")?\s*\)`, 'g');
 const WIKI_LINK = /!?\[\[([^\]]+)\]\]/g;
 const BARE_URL = /\b[a-z][a-z0-9+.-]*:\/\/[^\s<>]+/gi;
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
@@ -398,7 +400,7 @@ function targetLink(target: string, text: string): WorkLink | null {
 export function findLink(text: string): WorkLink | null {
 	const found: { index: number; end: number; link: WorkLink | null }[] = [];
 	for (const m of text.matchAll(MARKDOWN_LINK)) {
-		found.push({ index: m.index, end: m.index + m[0].length, link: targetLink(m[2]!, m[1]!) });
+		found.push({ index: m.index, end: m.index + m[0].length, link: targetLink((m[2] ?? m[3])!, m[1]!) });
 	}
 	for (const m of text.matchAll(WIKI_LINK)) found.push({ index: m.index, end: m.index + m[0].length, link: noteLink(m[1]!) });
 	for (const m of text.matchAll(BARE_URL)) {
@@ -432,7 +434,9 @@ function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
 }
 
 /** A `[label](address)` at the very end of a step, which is where its place of work, not part of its words. */
-const TRAILING_MARKDOWN_LINK = /\s*[-–—:|]?\s*!?\[[^\]]*\]\([^)]*\)\s*$/;
+const TRAILING_MARKDOWN_LINK = new RegExp(
+	String.raw`\s*[-–—:|]?\s*!?\[[^\]]*\]\(\s*${LINK_TARGET}(?:\s+"[^"]*")?\s*\)\s*$`,
+);
 
 /**
  * The step's words without link syntax: a `[Chat](…)` at the end and a bare address are left out,

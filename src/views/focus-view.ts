@@ -136,7 +136,10 @@ export class FocusView extends ItemView {
 		if (step) {
 			this.renderInfo(root, goal, step);
 			root.createEl('h1', { cls: 'anchor-task', text: step.text });
+			// "Öffnen" comes first, so screen order and keyboard order are the same on PC and phone.
 			const actions = root.createDiv({ cls: 'anchor-actions' });
+			const link = workLink(goal, step);
+			if (link) renderOpenButton(actions, this.app, link, goal.file);
 			const done = actions.createEl('button', {
 				cls: 'anchor-done',
 				attr: { 'data-anchor-key': 'done' },
@@ -144,8 +147,6 @@ export class FocusView extends ItemView {
 			setIcon(done.createSpan({ cls: 'anchor-done-icon' }), 'check');
 			done.createSpan({ text: 'Erledigt' });
 			done.addEventListener('click', () => void this.complete(goal, step));
-			const link = workLink(goal, step);
-			if (link) renderOpenButton(actions, this.app, link, goal.file);
 		} else if (goal.steps.length > 0) {
 			root.createEl('h1', { cls: 'anchor-task', text: `„${goal.kurzname}“ ist erledigt.` });
 		} else {

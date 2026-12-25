@@ -32,7 +32,7 @@ oder in seiner App).
 - `javascript:`, `data:` und `vbscript:` werden nie geöffnet.
 - Schritttext ohne Link-Syntax: `[Chat](…)` am Ende und bloße Adressen fallen
   weg, ein Link mitten im Satz zeigt seinen Text, `[[Notiz]]` ihren Namen.
-- Knopf „Öffnen“ in der Fokusansicht neben „Erledigt“ (am Handy darüber) und auf
+- Knopf „Öffnen“ in der Fokusansicht vor „Erledigt“ (am PC links, am Handy darüber) und auf
   der Ziel-Seite in der Karte „Gerade dran“ nach „Jetzt arbeiten“. Adressen öffnen
   über `window.open`, Notizen in einem neuen Tab neben Anchor. `aria-label`
   „Öffnen: <Linktext oder Host>“.
@@ -58,3 +58,7 @@ oder in seiner App).
   keine Notiz an, Adressen ohne Schema (`www.…`, `host/pfad`) gelten als
   `https://`, `)` am Adressende nur ohne passende `(` abschneiden; Version
   0.7.1. Done when: Skriptfälle und Browserprüfung grün, Build und Lint ohne Fehler.
+- [x] 5. Reparatur F-03 und F-04 aus der unabhängigen Prüfung: Markdown-Ziele mit
+  `<…>` und einer Ebene `(…)`; „Öffnen“ steht vor „Erledigt“, am PC links, am
+  Handy darüber, gleiche Tab-Reihenfolge; Version 0.7.2. Done when: Skriptfälle,
+  Tab-Reihenfolge im Browser, Build und Lint ohne Fehler.

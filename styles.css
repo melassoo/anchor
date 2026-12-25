@@ -1486,7 +1486,7 @@
 @container (max-width: 600px) {
 	.anchor-actions {
 		justify-self: stretch;
-		flex-direction: column-reverse;
+		flex-direction: column;
 		align-items: stretch;
 		gap: 12px;
 		margin-top: 20px;
