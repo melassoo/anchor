@@ -30,8 +30,8 @@ oder in seiner App).
   (gleiche Zitat-Ebene, Leerzeilen übersprungen). Property `link` (beliebige
   Schreibweise) als Adresse, `[[Notiz]]`, Notizname oder Liste (erster Eintrag).
 - `javascript:`, `data:` und `vbscript:` werden nie geöffnet.
-- Schritttext ohne Link-Syntax: `[Chat](…)` am Ende und bloße Adressen fallen
-  weg, ein Link mitten im Satz zeigt seinen Text, `[[Notiz]]` ihren Namen.
+- Schritttext ohne Link-Syntax: `[Chat](…)` und bloße Adressen am Ende fallen
+  samt Trennzeichen davor weg, bloße Adressen im Satz ohne Trennzeichen, ein Link mitten im Satz zeigt seinen Text, `[[Notiz]]` ihren Namen.
 - Knopf „Öffnen“ in der Fokusansicht vor „Erledigt“ (am PC links, am Handy darüber) und auf
   der Ziel-Seite in der Karte „Gerade dran“ nach „Jetzt arbeiten“. Adressen öffnen
   über `window.open`, Notizen in einem neuen Tab neben Anchor. `aria-label`
@@ -66,4 +66,8 @@ oder in seiner App).
   langsames Muster bei langen Leerzeichenfolgen; `….md#Teil` und Ordnerpfade wie
   `01.Projekte/Plan` bleiben Notizen, eine Adresse ohne Schema öffnet zuerst eine
   gleichnamige Notiz; Version 0.7.3. Done when: Skriptfälle mit Zeitgrenze,
+  Browserprüfung, Build und Lint ohne Fehler.
+- [x] 7. Reparatur F-07 und F-08 aus der dritten unabhängigen Prüfung: feste
+  Obergrenzen in allen Link-Mustern; Trennzeichen nur nach einem weggefallenen
+  Link am Ende abschneiden; Version 0.7.4. Done when: Skriptfälle mit Zeitgrenze,
   Browserprüfung, Build und Lint ohne Fehler.

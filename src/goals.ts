@@ -330,13 +330,16 @@ export function workGoal(active: ShownGoal[], last: string | null): ShownGoal | 
 	return active[start]!;
 }
 
-/** `[text](target)`, `[[note|text]]` and bare `scheme://` addresses, in that order of syntax. */
+/*
+ * `[text](target)`, `[[note|text]]` and bare `scheme://` addresses. Every open run has an upper
+ * bound, so a pasted line full of `[` or `<` costs linear time instead of freezing the app.
+ */
 /** A markdown link target: `<with spaces>`, or an address that may hold one level of `(…)`. */
-const LINK_TARGET = String.raw`(?:<([^>]+)>|((?:[^()\s]|\([^()\s]*\))+))`;
+const LINK_TARGET = String.raw`(?:<([^<>]{1,2048})>|((?:[^()\s]|\([^()\s]{0,512}\)){1,2048}))`;
 /** Optional `"title"`, then `)`; the space runs never overlap, so a long run cannot make matching slow. */
-const LINK_END = String.raw`[ \t]*(?:"[^"]*"[ \t]*)?\)`;
-const MARKDOWN_LINK = new RegExp(String.raw`!?\[([^\]]*)\]\([ \t]*${LINK_TARGET}${LINK_END}`, 'g');
-const WIKI_LINK = /!?\[\[([^\]]+)\]\]/g;
+const LINK_END = String.raw`[ \t]*(?:"[^"]{0,512}"[ \t]*)?\)`;
+const MARKDOWN_LINK = new RegExp(String.raw`!?\[([^\[\]]{0,512})\]\([ \t]*${LINK_TARGET}${LINK_END}`, 'g');
+const WIKI_LINK = /!?\[\[([^[\]]{1,512})\]\]/g;
 const BARE_URL = /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s<>]+/gi;
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 /** Never opened, even when a note holds them: they run code instead of going somewhere. */
@@ -445,7 +448,9 @@ function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
 }
 
 /** A `[label](address)` at the very end of a step, which is where its place of work, not part of its words. */
-const TRAILING_MARKDOWN_LINK = new RegExp(String.raw`!?\[[^\]]*\]\([ \t]*${LINK_TARGET}${LINK_END}$`);
+const TRAILING_MARKDOWN_LINK = new RegExp(String.raw`!?\[[^\[\]]{0,512}\]\([ \t]*${LINK_TARGET}${LINK_END}$`);
+/** A bare address that ends the step, with any punctuation after it. */
+const TRAILING_BARE_URL = /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s<>]+$/i;
 
 /** Characters left between the words and a link that was cut off. */
 const SEPARATORS = new Set([' ', '\t', '-', '–', '—', ':', '|']);
@@ -463,19 +468,22 @@ function trimSeparators(text: string): string {
  */
 export function cleanStepText(raw: string): string {
 	let words = raw;
+	// Links at the end go entirely, with the dash or colon before them; nothing else loses a character.
 	for (;;) {
 		const trimmed = words.trimEnd();
-		if (!trimmed.endsWith(')')) break;
-		const rest = trimSeparators(trimmed.replace(TRAILING_MARKDOWN_LINK, ''));
-		if (rest === trimmed.trimEnd() || rest.trim() === '') break;
+		const withoutLink = trimmed.endsWith(')') ? trimmed.replace(TRAILING_MARKDOWN_LINK, '') : trimmed;
+		const cut = withoutLink !== trimmed ? withoutLink : trimmed.replace(TRAILING_BARE_URL, '');
+		if (cut === trimmed) break;
+		const rest = trimSeparators(cut);
+		if (rest.trim() === '') break;
 		words = rest;
 	}
-	const text = words
+	const shown = words
 		.replace(MARKDOWN_LINK, (_, label: string) => label)
 		.replace(WIKI_LINK, (_, inner: string) => noteLink(inner)?.label ?? inner)
 		.replace(BARE_URL, '')
-		.replace(/\s+/g, ' ');
-	const shown = trimSeparators(text).trim();
+		.replace(/\s+/g, ' ')
+		.trim();
 	return shown !== '' ? shown : findLink(raw)?.label ?? raw;
 }
 
