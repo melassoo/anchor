@@ -90,3 +90,7 @@ oder in seiner App).
   Wörtern fällt nach einer Adresse am Anfang (auch in Klammern) nur allein
   stehende Zeichensetzung weg; Version 0.7.8. Done when: Skriptfälle, Vergleich,
   Zeitskript, Browserprüfung, Build und Lint ohne Fehler.
+- [x] 12. Reparatur F-17 und F-18 aus der achten unabhängigen Prüfung: „“ ‘ « »
+  zählen auch als Satzzeichen am Schrittende; vor den Wörtern fallen alle allein
+  stehenden Zeichengruppen weg; Version 0.7.9. Done when: Skriptfälle, Vergleich,
+  Zeitskript, Browserprüfung, Build und Lint ohne Fehler.

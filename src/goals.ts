@@ -502,7 +502,7 @@ function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
 }
 
 /** Only sentence punctuation, as it may follow an address that ends a step. */
-const CLOSING_PUNCTUATION = /^[.,;:!?'"’”)\]]+$/;
+const CLOSING_PUNCTUATION = /^[.,;:!?'"’”“‘«»)\]]+$/;
 
 /** Brackets and quotes that would stand empty once the address inside them is gone. */
 const HULLS: Record<string, string> = {
@@ -521,7 +521,7 @@ const HULLS: Record<string, string> = {
  * Punctuation standing alone before a step's first words once a leading address is gone, like the
  * `:` in "https://a.de: Plan" or the `->` in "https://a.de -> Plan". "-5 Grad" and quotes stay.
  */
-const LEADING_LEFTOVER = /^[.,;:!?)\]|–—>=-]+(?=\s|$)/;
+const LEADING_LEFTOVER = /^(?:[.,;:!?)\]|–—>=-]+(?:\s+|$))+/;
 
 /** Characters left between the words and a link that was cut off. */
 const SEPARATORS = new Set([' ', '\t', '-', '–', '—', ':', '|']);
