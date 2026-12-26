@@ -85,3 +85,8 @@ oder in seiner App).
   Anführungszeichen um eine entfernte Adresse gehen mit; `trimUrl` zählt einmal
   und läuft linear; Version 0.7.7. Done when: Skriptfälle, Vergleich, Zeitskript,
   Browserprüfung, Build und Lint ohne Fehler.
+- [x] 11. Reparatur F-15 und F-16 aus der siebten unabhängigen Prüfung:
+  schließende „“ ‘ « » gehören nicht zur Adresse, ihre Hüllen gehen mit; vor den
+  Wörtern fällt nach einer Adresse am Anfang (auch in Klammern) nur allein
+  stehende Zeichensetzung weg; Version 0.7.8. Done when: Skriptfälle, Vergleich,
+  Zeitskript, Browserprüfung, Build und Lint ohne Fehler.

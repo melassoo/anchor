@@ -352,7 +352,8 @@ const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'vbscript']);
 const SCHEMELESS_ADDRESS =
 	/^(?:[wW]{3}\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,24}(?:[/?#]\S*)?|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,24}[/?#]\S*)$/;
 
-const URL_TRAILING = new Set(['.', ',', ';', ':', '!', '?', "'", '"', '’', '”', ']']);
+/** German and French quotes count too: „https://a.de“ must not open `https://a.de“`. */
+const URL_TRAILING = new Set(['.', ',', ';', ':', '!', '?', "'", '"', '’', '”', '“', '‘', '«', '»', ']']);
 
 /** Drops sentence punctuation after an address, and a `)` only when it closes no `(` of the address. */
 function trimUrl(url: string): string {
@@ -504,10 +505,23 @@ function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
 const CLOSING_PUNCTUATION = /^[.,;:!?'"’”)\]]+$/;
 
 /** Brackets and quotes that would stand empty once the address inside them is gone. */
-const HULLS: Record<string, string> = { '(': ')', '[': ']', '"': '"', "'": "'", '„': '“', '“': '”', '‚': '‘' };
+const HULLS: Record<string, string> = {
+	'(': ')',
+	'[': ']',
+	'"': '"',
+	"'": "'",
+	'„': '“',
+	'“': '”',
+	'‚': '‘',
+	'«': '»',
+	'»': '«',
+};
 
-/** Text before a step's first words once a leading address is gone, like the `:` in "https://a.de: Plan". */
-const LEADING_LEFTOVER = /^[\s.,;:!?'"’”)\]|–—-]+/;
+/**
+ * Punctuation standing alone before a step's first words once a leading address is gone, like the
+ * `:` in "https://a.de: Plan" or the `->` in "https://a.de -> Plan". "-5 Grad" and quotes stay.
+ */
+const LEADING_LEFTOVER = /^[.,;:!?)\]|–—>=-]+(?=\s|$)/;
 
 /** Characters left between the words and a link that was cut off. */
 const SEPARATORS = new Set([' ', '\t', '-', '–', '—', ':', '|']);
@@ -552,6 +566,8 @@ export function cleanStepText(raw: string): string {
 	}
 	let text = '';
 	let at = 0;
+	// The step starts with an address, maybe inside brackets: what stands before the words goes too.
+	let leadingUrl = false;
 	for (const token of tokens.slice(0, kept)) {
 		text += raw.slice(at, token.index) + token.shown;
 		at = token.end;
@@ -562,14 +578,12 @@ export function cleanStepText(raw: string): string {
 			text = text.slice(0, -1);
 			at += closer.length;
 		}
+		if (token === tokens[0] && text.trim() === '') leadingUrl = true;
 		// "Siehe https://a.de, dann": no space is left standing before the comma.
 		if (/^[.,;:!?)\]]/.test(raw.slice(at, at + 1))) text = text.trimEnd();
 	}
 	let shown = (text + raw.slice(at, end) + closing).replace(/\s+/g, ' ').trim();
-	const first = tokens[0];
-	if (kept > 0 && first?.kind === 'url' && raw.slice(0, first.index).trim() === '') {
-		shown = shown.replace(LEADING_LEFTOVER, '');
-	}
+	if (leadingUrl) shown = shown.replace(LEADING_LEFTOVER, '').trim();
 	// Only dashes or colons left means the step was nothing but links: show the first one's name.
 	return trimSeparators(shown) !== '' ? shown : findLink(raw)?.label ?? raw;
 }
