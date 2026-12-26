@@ -80,3 +80,8 @@ oder in seiner App).
   Adressen nur außerhalb anderer Links und ohne ihre Satzzeichen, Satzzeichen
   bleiben stehen; überlappende Links zählen einmal; Version 0.7.6. Done when:
   Skriptfälle, Vergleich, Zeitskript, Browserprüfung, Build und Lint ohne Fehler.
+- [x] 10. Reparatur F-13 und F-14 aus der sechsten unabhängigen Prüfung: steht
+  eine bloße Adresse am Anfang, fallen Satzzeichen davor weg; leere Klammern oder
+  Anführungszeichen um eine entfernte Adresse gehen mit; `trimUrl` zählt einmal
+  und läuft linear; Version 0.7.7. Done when: Skriptfälle, Vergleich, Zeitskript,
+  Browserprüfung, Build und Lint ohne Fehler.

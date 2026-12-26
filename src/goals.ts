@@ -352,16 +352,27 @@ const BLOCKED_SCHEMES = new Set(['javascript', 'data', 'vbscript']);
 const SCHEMELESS_ADDRESS =
 	/^(?:[wW]{3}\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,24}(?:[/?#]\S*)?|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[a-z]{2,24}[/?#]\S*)$/;
 
+const URL_TRAILING = new Set(['.', ',', ';', ':', '!', '?', "'", '"', '’', '”', ']']);
+
 /** Drops sentence punctuation after an address, and a `)` only when it closes no `(` of the address. */
 function trimUrl(url: string): string {
-	let trimmed = url;
-	for (;;) {
-		const next = trimmed.replace(/[.,;:!?'"’”\]]+$/, '');
-		const opens = (next.match(/\(/g) ?? []).length;
-		const closes = (next.match(/\)/g) ?? []).length;
-		trimmed = next.endsWith(')') && closes > opens ? next.slice(0, -1) : next;
-		if (trimmed === next) return trimmed;
+	// Counted once and walked back from the end, so a long run of `)` stays linear.
+	let opens = 0;
+	let closes = 0;
+	for (const ch of url) {
+		if (ch === '(') opens++;
+		else if (ch === ')') closes++;
 	}
+	let end = url.length;
+	while (end > 0) {
+		const ch = url[end - 1]!;
+		if (URL_TRAILING.has(ch)) end--;
+		else if (ch === ')' && closes > opens) {
+			closes--;
+			end--;
+		} else break;
+	}
+	return url.slice(0, end);
 }
 
 /**
@@ -492,6 +503,12 @@ function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
 /** Only sentence punctuation, as it may follow an address that ends a step. */
 const CLOSING_PUNCTUATION = /^[.,;:!?'"’”)\]]+$/;
 
+/** Brackets and quotes that would stand empty once the address inside them is gone. */
+const HULLS: Record<string, string> = { '(': ')', '[': ']', '"': '"', "'": "'", '„': '“', '“': '”', '‚': '‘' };
+
+/** Text before a step's first words once a leading address is gone, like the `:` in "https://a.de: Plan". */
+const LEADING_LEFTOVER = /^[\s.,;:!?'"’”)\]|–—-]+/;
+
 /** Characters left between the words and a link that was cut off. */
 const SEPARATORS = new Set([' ', '\t', '-', '–', '—', ':', '|']);
 
@@ -516,12 +533,20 @@ export function cleanStepText(raw: string): string {
 	while (kept > 0) {
 		const last = tokens[kept - 1]!;
 		if (last.kind === 'wiki') break;
-		const after = raw.slice(last.end, end);
-		const endsStep = after === '' || (last.kind === 'url' && kept === tokens.length && CLOSING_PUNCTUATION.test(after));
+		let after = raw.slice(last.end, end);
+		const endsStep = after === '' || (last.kind === 'url' && CLOSING_PUNCTUATION.test(after));
 		if (!endsStep) break;
-		const before = trimSeparators(raw.slice(0, last.index));
+		let before = raw.slice(0, last.index);
+		// "(https://a.de)": the brackets go with the address.
+		const opener = before.slice(-1);
+		if (last.kind === 'url' && HULLS[opener] !== undefined && after.startsWith(HULLS[opener])) {
+			before = before.slice(0, -1);
+			after = after.slice(1);
+		}
+		before = trimSeparators(before);
 		if (before.trim() === '') break;
-		if (after !== '') closing = after;
+		// Only punctuation that really ends the step stays, not one before a link cut off after it.
+		if (after !== '' && kept === tokens.length) closing = after;
 		end = before.length;
 		kept--;
 	}
@@ -529,11 +554,22 @@ export function cleanStepText(raw: string): string {
 	let at = 0;
 	for (const token of tokens.slice(0, kept)) {
 		text += raw.slice(at, token.index) + token.shown;
-		// "Siehe https://a.de, dann": no space is left standing before the comma.
-		if (token.kind === 'url' && /^[.,;:!?)\]]/.test(raw.slice(token.end, token.end + 1))) text = text.trimEnd();
 		at = token.end;
+		if (token.kind !== 'url') continue;
+		// "lesen (https://a.de) und": no empty brackets are left.
+		const closer = HULLS[text.slice(-1)];
+		if (closer !== undefined && raw.startsWith(closer, at)) {
+			text = text.slice(0, -1);
+			at += closer.length;
+		}
+		// "Siehe https://a.de, dann": no space is left standing before the comma.
+		if (/^[.,;:!?)\]]/.test(raw.slice(at, at + 1))) text = text.trimEnd();
 	}
-	const shown = (text + raw.slice(at, end) + closing).replace(/\s+/g, ' ').trim();
+	let shown = (text + raw.slice(at, end) + closing).replace(/\s+/g, ' ').trim();
+	const first = tokens[0];
+	if (kept > 0 && first?.kind === 'url' && raw.slice(0, first.index).trim() === '') {
+		shown = shown.replace(LEADING_LEFTOVER, '');
+	}
 	// Only dashes or colons left means the step was nothing but links: show the first one's name.
 	return trimSeparators(shown) !== '' ? shown : findLink(raw)?.label ?? raw;
 }
