@@ -71,3 +71,8 @@ oder in seiner App).
   Obergrenzen in allen Link-Mustern; Trennzeichen nur nach einem weggefallenen
   Link am Ende abschneiden; Version 0.7.4. Done when: Skriptfälle mit Zeitgrenze,
   Browserprüfung, Build und Lint ohne Fehler.
+- [x] 8. Reparatur F-09 und F-10 aus der vierten unabhängigen Prüfung: Links einer
+  Zeile werden einmal erkannt (`linkTokens`); nur Links, die die Zeile beenden,
+  fallen weg, Satzzeichen nach einem Link bleiben; Version 0.7.5. Done when:
+  Skriptfälle mit Zeitgrenze, Vergleich gegen den Stand vor F-08, Browserprüfung,
+  Build und Lint ohne Fehler.

@@ -410,19 +410,52 @@ function targetLink(target: string, text: string): WorkLink | null {
 	return parsed && label ? { ...parsed, label } : parsed;
 }
 
+/** One link as written in a line: where it stands, how it shows in the text, and where it leads. */
+interface LinkToken {
+	index: number;
+	end: number;
+	kind: 'markdown' | 'wiki' | 'url';
+	/** The words it shows as inside a sentence; a bare address shows as nothing. */
+	shown: string;
+	link: WorkLink | null;
+}
+
+/**
+ * Every link in a line, in order, each found once. A bare address inside a `[…](…)` or `[[…]]`
+ * belongs to that link. All patterns are bounded and the merge is one pass, so this is linear.
+ */
+function linkTokens(text: string): LinkToken[] {
+	const spans: LinkToken[] = [];
+	for (const m of text.matchAll(MARKDOWN_LINK)) {
+		spans.push({
+			index: m.index,
+			end: m.index + m[0].length,
+			kind: 'markdown',
+			shown: m[1]!,
+			link: targetLink((m[2] ?? m[3])!, m[1]!),
+		});
+	}
+	for (const m of text.matchAll(WIKI_LINK)) {
+		const link = noteLink(m[1]!);
+		spans.push({ index: m.index, end: m.index + m[0].length, kind: 'wiki', shown: link?.label ?? m[1]!, link });
+	}
+	// Labels and wiki contents exclude `[`, so these two kinds never overlap each other.
+	spans.sort((a, b) => a.index - b.index);
+	const tokens: LinkToken[] = [];
+	let next = 0;
+	for (const m of text.matchAll(BARE_URL)) {
+		while (next < spans.length && spans[next]!.end <= m.index) tokens.push(spans[next++]!);
+		const span = spans[next];
+		if (span && span.index <= m.index) continue;
+		tokens.push({ index: m.index, end: m.index + m[0].length, kind: 'url', shown: '', link: urlLink(trimUrl(m[0]), null) });
+	}
+	while (next < spans.length) tokens.push(spans[next++]!);
+	return tokens;
+}
+
 /** The first link written in a piece of text, whatever its syntax. */
 export function findLink(text: string): WorkLink | null {
-	const found: { index: number; end: number; link: WorkLink | null }[] = [];
-	for (const m of text.matchAll(MARKDOWN_LINK)) {
-		found.push({ index: m.index, end: m.index + m[0].length, link: targetLink((m[2] ?? m[3])!, m[1]!) });
-	}
-	for (const m of text.matchAll(WIKI_LINK)) found.push({ index: m.index, end: m.index + m[0].length, link: noteLink(m[1]!) });
-	for (const m of text.matchAll(BARE_URL)) {
-		const inside = found.some((f) => f.index <= m.index && m.index < f.end);
-		if (!inside) found.push({ index: m.index, end: m.index + m[0].length, link: urlLink(trimUrl(m[0]), null) });
-	}
-	found.sort((a, b) => a.index - b.index);
-	return found.find((f) => f.link !== null)?.link ?? null;
+	return linkTokens(text).find((token) => token.link !== null)?.link ?? null;
 }
 
 /** Quote or callout depth (`>` markers, each with its one space) and the indentation after it, tabs as four. */
@@ -447,11 +480,6 @@ function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
 	return null;
 }
 
-/** A `[label](address)` at the very end of a step, which is where its place of work, not part of its words. */
-const TRAILING_MARKDOWN_LINK = new RegExp(String.raw`!?\[[^\[\]]{0,512}\]\([ \t]*${LINK_TARGET}${LINK_END}$`);
-/** A bare address that ends the step, with any punctuation after it. */
-const TRAILING_BARE_URL = /\b[a-z][a-z0-9+.-]{0,31}:\/\/[^\s<>]+$/i;
-
 /** Characters left between the words and a link that was cut off. */
 const SEPARATORS = new Set([' ', '\t', '-', '–', '—', ':', '|']);
 
@@ -463,28 +491,31 @@ function trimSeparators(text: string): string {
 }
 
 /**
- * The step's words without link syntax: a `[Chat](…)` at the end and a bare address are left out,
- * one inside the sentence shows its label, a `[[note]]` its name.
+ * The step's words without link syntax. A `[Chat](…)` or bare address that ends the step goes,
+ * with the dash or colon before it; one inside the sentence shows its label, a `[[note]]` its name,
+ * a bare address nothing. Punctuation after a link and in steps without links stays as written.
  */
 export function cleanStepText(raw: string): string {
-	let words = raw;
-	// Links at the end go entirely, with the dash or colon before them; nothing else loses a character.
-	for (;;) {
-		const trimmed = words.trimEnd();
-		const withoutLink = trimmed.endsWith(')') ? trimmed.replace(TRAILING_MARKDOWN_LINK, '') : trimmed;
-		const cut = withoutLink !== trimmed ? withoutLink : trimmed.replace(TRAILING_BARE_URL, '');
-		if (cut === trimmed) break;
-		const rest = trimSeparators(cut);
-		if (rest.trim() === '') break;
-		words = rest;
+	const tokens = linkTokens(raw);
+	let end = raw.trimEnd().length;
+	let kept = tokens.length;
+	while (kept > 0) {
+		const last = tokens[kept - 1]!;
+		if (last.kind === 'wiki' || last.end !== end) break;
+		const before = trimSeparators(raw.slice(0, last.index));
+		if (before.trim() === '') break;
+		end = before.length;
+		kept--;
 	}
-	const shown = words
-		.replace(MARKDOWN_LINK, (_, label: string) => label)
-		.replace(WIKI_LINK, (_, inner: string) => noteLink(inner)?.label ?? inner)
-		.replace(BARE_URL, '')
-		.replace(/\s+/g, ' ')
-		.trim();
-	return shown !== '' ? shown : findLink(raw)?.label ?? raw;
+	let text = '';
+	let at = 0;
+	for (const token of tokens.slice(0, kept)) {
+		text += raw.slice(at, token.index) + token.shown;
+		at = token.end;
+	}
+	const shown = (text + raw.slice(at, end)).replace(/\s+/g, ' ').trim();
+	// Only dashes or colons left means the step was nothing but links: show the first one's name.
+	return trimSeparators(shown) !== '' ? shown : findLink(raw)?.label ?? raw;
 }
 
 /** The `link` property: an address, a `[[note]]` or a note name; a list counts with its first entry. */
