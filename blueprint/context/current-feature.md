@@ -76,3 +76,7 @@ oder in seiner App).
   fallen weg, Satzzeichen nach einem Link bleiben; Version 0.7.5. Done when:
   Skriptfälle mit Zeitgrenze, Vergleich gegen den Stand vor F-08, Browserprüfung,
   Build und Lint ohne Fehler.
+- [x] 9. Reparatur F-11 und F-12 aus der fünften unabhängigen Prüfung: bloße
+  Adressen nur außerhalb anderer Links und ohne ihre Satzzeichen, Satzzeichen
+  bleiben stehen; überlappende Links zählen einmal; Version 0.7.6. Done when:
+  Skriptfälle, Vergleich, Zeitskript, Browserprüfung, Build und Lint ohne Fehler.

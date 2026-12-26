@@ -421,8 +421,8 @@ interface LinkToken {
 }
 
 /**
- * Every link in a line, in order, each found once. A bare address inside a `[…](…)` or `[[…]]`
- * belongs to that link. All patterns are bounded and the merge is one pass, so this is linear.
+ * Every link in a line, in order, each found once and never overlapping another. All patterns are
+ * bounded and each part of the line is searched once, so this is linear.
  */
 function linkTokens(text: string): LinkToken[] {
 	const spans: LinkToken[] = [];
@@ -439,17 +439,26 @@ function linkTokens(text: string): LinkToken[] {
 		const link = noteLink(m[1]!);
 		spans.push({ index: m.index, end: m.index + m[0].length, kind: 'wiki', shown: link?.label ?? m[1]!, link });
 	}
-	// Labels and wiki contents exclude `[`, so these two kinds never overlap each other.
+	// A `[[…]]` inside a markdown link target belongs to that link: the earlier span wins.
 	spans.sort((a, b) => a.index - b.index);
 	const tokens: LinkToken[] = [];
-	let next = 0;
-	for (const m of text.matchAll(BARE_URL)) {
-		while (next < spans.length && spans[next]!.end <= m.index) tokens.push(spans[next++]!);
-		const span = spans[next];
-		if (span && span.index <= m.index) continue;
-		tokens.push({ index: m.index, end: m.index + m[0].length, kind: 'url', shown: '', link: urlLink(trimUrl(m[0]), null) });
+	let at = 0;
+	// Bare addresses only in the text between links, so none reaches into a link or swallows one.
+	const addAddresses = (from: number, to: number) => {
+		for (const m of text.slice(from, to).matchAll(BARE_URL)) {
+			const url = trimUrl(m[0]);
+			const index = from + m.index;
+			// The punctuation trimUrl drops stays in the step's words.
+			tokens.push({ index, end: index + url.length, kind: 'url', shown: '', link: urlLink(url, null) });
+		}
+	};
+	for (const span of spans) {
+		if (span.index < at) continue;
+		addAddresses(at, span.index);
+		tokens.push(span);
+		at = span.end;
 	}
-	while (next < spans.length) tokens.push(spans[next++]!);
+	addAddresses(at, text.length);
 	return tokens;
 }
 
@@ -480,6 +489,9 @@ function findLinkBelow(lines: string[], stepLine: number): WorkLink | null {
 	return null;
 }
 
+/** Only sentence punctuation, as it may follow an address that ends a step. */
+const CLOSING_PUNCTUATION = /^[.,;:!?'"’”)\]]+$/;
+
 /** Characters left between the words and a link that was cut off. */
 const SEPARATORS = new Set([' ', '\t', '-', '–', '—', ':', '|']);
 
@@ -499,11 +511,17 @@ export function cleanStepText(raw: string): string {
 	const tokens = linkTokens(raw);
 	let end = raw.trimEnd().length;
 	let kept = tokens.length;
+	// Sentence punctuation after a bare address that ends the step, like the `.` in "bei https://a.de.".
+	let closing = '';
 	while (kept > 0) {
 		const last = tokens[kept - 1]!;
-		if (last.kind === 'wiki' || last.end !== end) break;
+		if (last.kind === 'wiki') break;
+		const after = raw.slice(last.end, end);
+		const endsStep = after === '' || (last.kind === 'url' && kept === tokens.length && CLOSING_PUNCTUATION.test(after));
+		if (!endsStep) break;
 		const before = trimSeparators(raw.slice(0, last.index));
 		if (before.trim() === '') break;
+		if (after !== '') closing = after;
 		end = before.length;
 		kept--;
 	}
@@ -511,9 +529,11 @@ export function cleanStepText(raw: string): string {
 	let at = 0;
 	for (const token of tokens.slice(0, kept)) {
 		text += raw.slice(at, token.index) + token.shown;
+		// "Siehe https://a.de, dann": no space is left standing before the comma.
+		if (token.kind === 'url' && /^[.,;:!?)\]]/.test(raw.slice(token.end, token.end + 1))) text = text.trimEnd();
 		at = token.end;
 	}
-	const shown = (text + raw.slice(at, end)).replace(/\s+/g, ' ').trim();
+	const shown = (text + raw.slice(at, end) + closing).replace(/\s+/g, ' ').trim();
 	// Only dashes or colons left means the step was nothing but links: show the first one's name.
 	return trimSeparators(shown) !== '' ? shown : findLink(raw)?.label ?? raw;
 }
